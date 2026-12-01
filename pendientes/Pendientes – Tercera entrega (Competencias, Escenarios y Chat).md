@@ -6,6 +6,10 @@ Sustentación: **9 de diciembre de 2026**, por equipos e individual.
 
 La segunda entrega ya dejó con backend y vista las historias HU-GC-08 a HU-GC-11 y HU-GE-01 a HU-GE-05: desarrollo del torneo, pizarra, métodos de pago, apuestas, escenarios, localidades, boletos y equipos favoritos. El módulo de IA generativa (Anexo 5) salió del alcance. Lo que sigue son las correcciones nuevas del profesor y el módulo de chat, con su responsable.
 
+**Anexos de esta entrega (1 de diciembre):** el texto del Anexo 3 no cambió. El Anexo 4 (Gestión de escenarios) quedó copiado en `docs/historias/anexo-4-gestion-escenarios.md`; frente a lo que ya está construido, lo único nuevo es el criterio 18 de HU-GE-04 (pago electrónico con ePayco **según el método de pago seleccionado por el aficionado**). Los escenarios dentro de otros escenarios (HU-GE-01 #11) ya están implementados.
+
+**Ojo:** la auditoría de la entrega 2 (`tutoriales/0_4_Auditoria_entrega_2.md`) solo cubrió hasta HU-GC-08. Las historias HU-GC-09 a HU-GC-11 y HU-GE-01 a HU-GE-05 están construidas pero **nunca se revisaron criterio por criterio**. Cada uno audita las que construyó.
+
 **Decisión del equipo:** todo lo nuevo (chat, sockets, pagos y herencia) va en `ms-sports`. No se crea otro microservicio.
 
 ## Lo que revisa el profesor
@@ -65,6 +69,7 @@ Casi todo se puede trabajar en paralelo. Estos son los únicos puntos donde una 
 - [ ] **Backend** · Chat en `ms-sports`: entidades Conversación y Mensaje, gateway de socket, envío y recepción en tiempo real, historial y lista de conversaciones del usuario.
 - [ ] **Backend** · Reglas del chat: iniciar con el correo del destinatario, que debe ser hincha o jugador registrado; conversaciones de solo dos personas; continuar la existente en vez de crear otra; no permitir mensajes vacíos; solo los participantes leen los mensajes; avisar si el destinatario no está disponible. Depende del acuerdo con Cristhian.
 - [ ] **Frontend** · Vista de chat según el mockup: lista de conversaciones con búsqueda, panel de mensajes con fecha y hora, y panel "Iniciar conversación" por correo.
+- [ ] **Auditoría** · HU-GE-01, HU-GE-02 y HU-GE-03 contra el Anexo 4, criterio por criterio (backend y vista).
 - [ ] **Docker** · `docker-compose` con `ms_security`, `ms-sports`, las bases de datos y el frontend, más el `.env` de ejemplo para levantarlo.
 
 ## Cristhian
@@ -75,12 +80,13 @@ Casi todo se puede trabajar en paralelo. Estos son los únicos puntos donde una 
 - [ ] **Integración** · Permisos en `ms_security` para todas las rutas nuevas (chat, pagos, perfil de jugador) y roles correspondientes.
 - [ ] **Backend** · Pizarra: script en **Python** que manda coordenadas al azar, y emisión por socket desde `/match-positions`.
 - [ ] **Frontend** · Pizarra: la vista recibe las posiciones por socket en lugar del `setInterval`.
+- [ ] **Auditoría** · HU-GC-09 contra el Anexo 3, criterio por criterio, ya con el script de Python y el socket.
 
 ## Fercho
 
-- [ ] **Backend** · ePayco en la venta de boletos: enviar el valor, recibir la confirmación de ePayco y dejarla registrada en la base de datos. El boleto solo queda pagado cuando ePayco confirma.
+- [ ] **Backend** · ePayco en la venta de boletos: enviar el valor, recibir la confirmación de ePayco y dejarla registrada en la base de datos. El boleto solo queda pagado cuando ePayco confirma. Hoy `Ticket` no tiene relación con el método de pago y el criterio 18 pide pagar "según el método de pago seleccionado por el aficionado": agregar el método de pago, el estado y la referencia de ePayco como datos del boleto, **sin crear clases nuevas** (el diagrama no se cambia).
 - [ ] **Frontend** · Flujo de pago del boleto con la pasarela de ePayco y estado del pago (pendiente, aprobado o rechazado).
-- [ ] **Revisión** · Comparar con el mockup las vistas de HU-GC-08, HU-GC-11 y HU-GE-05 y corregir diferencias.
+- [ ] **Auditoría** · HU-GC-10, HU-GC-11, HU-GE-04 y HU-GE-05 contra los anexos, criterio por criterio (backend y vista), y comparar las vistas con el mockup.
 - [ ] **Calidad** · Arreglar la prueba inestable de `src/security/request-token.interceptor.spec.ts` (falla por timeout con carga).
 
 ## Todos
