@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Player } from './entities/player.entity';
 import { PlayersRepository } from './repositories/players.repository';
 import { PlayerMapper } from './mappers/player.mapper';
@@ -9,6 +9,7 @@ import { CreatePlayerDto } from './dto/create-player.dto';
 import { UpdatePlayerDto } from './dto/update-player.dto';
 import { PlayerQueryDto } from './dto/player-query.dto';
 import { PlayerResponseDto } from './dto/player-response.dto';
+import { PersonDocumentPolicy } from '../person-identity/person-document.policy';
 import { joinList, plural } from '../common/text/spanish-list';
 import {
   ApplicationException,
@@ -23,6 +24,8 @@ export class PlayersService {
     @InjectRepository(Player)
     private readonly playerRepository: Repository<Player>,
     private readonly playersRepository: PlayersRepository,
+    private readonly personDocumentPolicy: PersonDocumentPolicy,
+    private readonly dataSource: DataSource,
   ) {}
 
   async findAll(query: PlayerQueryDto): Promise<PlayerResponseDto[]> {
@@ -68,6 +71,11 @@ export class PlayersService {
   async create(dto: CreatePlayerDto): Promise<PlayerResponseDto> {
     PlayerAgePolicy.assertValidBirthDate(dto.birthDate);
     await this.assertDocumentAvailable(dto.documentNumber);
+    await this.personDocumentPolicy.assertDocumentBelongsTo({
+      userId: null,
+      documentNumber: dto.documentNumber,
+      profile: 'PLAYER',
+    });
     const saved = await this.playerRepository.save(PlayerMapper.toEntity(dto));
     return this.findOne(saved.id);
   }
@@ -78,14 +86,35 @@ export class PlayersService {
     if (dto.birthDate !== undefined && dto.birthDate !== player.birthDate) {
       PlayerAgePolicy.assertValidBirthDate(dto.birthDate);
     }
-    if (
+    const newDocument =
       dto.documentNumber !== undefined &&
       dto.documentNumber !== player.documentNumber
-    ) {
-      await this.assertDocumentAvailable(dto.documentNumber, id);
+        ? dto.documentNumber
+        : undefined;
+    if (newDocument !== undefined) {
+      await this.assertDocumentAvailable(newDocument, id);
+      await this.personDocumentPolicy.assertDocumentBelongsTo({
+        userId: player.securityUserId,
+        documentNumber: newDocument,
+        profile: 'PLAYER',
+        profileId: id,
+      });
     }
 
-    await this.playerRepository.save(PlayerMapper.mergeEntity(player, dto));
+    const merged = PlayerMapper.mergeEntity(player, dto);
+    if (newDocument === undefined) {
+      await this.playerRepository.save(merged);
+    } else {
+      // El documento nuevo se propaga al perfil de hincha en la misma transacción.
+      await this.dataSource.transaction(async (manager) => {
+        await manager.save(Player, merged);
+        await this.personDocumentPolicy.propagateDocument(manager, {
+          userId: merged.securityUserId,
+          documentNumber: newDocument,
+          from: 'PLAYER',
+        });
+      });
+    }
     return this.findOne(id);
   }
 

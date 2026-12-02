@@ -1,4 +1,5 @@
-import type { Repository } from 'typeorm';
+import type { DataSource, Repository } from 'typeorm';
+import type { PersonDocumentPolicy } from '../person-identity/person-document.policy';
 import { BusinessRuleException } from '../common/exceptions';
 import type { Player } from './entities/player.entity';
 import type { PlayersRepository } from './repositories/players.repository';
@@ -25,6 +26,8 @@ describe('PlayersService.remove', () => {
     service = new PlayersService(
       playerRepository as unknown as Repository<Player>,
       playersRepository as unknown as PlayersRepository,
+      {} as unknown as PersonDocumentPolicy,
+      {} as unknown as DataSource,
     );
   });
 

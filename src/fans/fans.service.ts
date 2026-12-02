@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Fan } from './entities/fan.entity';
 import { FansRepository } from './repositories/fans.repository';
 import { FanMapper } from './mappers/fan.mapper';
@@ -10,6 +10,7 @@ import { RegisterMyFanDto } from './dto/register-my-fan.dto';
 import { UpdateMyFanDto } from './dto/update-my-fan.dto';
 import { FanQueryDto } from './dto/fan-query.dto';
 import { FanResponseDto } from './dto/fan-response.dto';
+import { PersonDocumentPolicy } from '../person-identity/person-document.policy';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import { joinList, plural } from '../common/text/spanish-list';
 import {
@@ -26,6 +27,8 @@ export class FansService {
     private readonly fanRepository: Repository<Fan>,
     private readonly fansRepository: FansRepository,
     private readonly fanMapper: FanMapper,
+    private readonly personDocumentPolicy: PersonDocumentPolicy,
+    private readonly dataSource: DataSource,
   ) { }
 
   async findAll(query: FanQueryDto): Promise<FanResponseDto[]> {
@@ -49,6 +52,11 @@ export class FansService {
       documentNumber: dto.documentNumber,
       email: dto.email,
     });
+    await this.personDocumentPolicy.assertDocumentBelongsTo({
+      userId: dto.securityUserId,
+      documentNumber: dto.documentNumber,
+      profile: 'FAN',
+    });
 
     const saved = await this.fanRepository.save(this.fanMapper.toEntity(dto));
     return this.findOne(saved.id);
@@ -70,8 +78,12 @@ export class FansService {
       },
       id,
     );
+    const documentChanged = await this.assertDocumentChange(
+      fan,
+      dto.documentNumber,
+    );
 
-    await this.fanRepository.save(this.fanMapper.mergeEntity(fan, dto));
+    await this.saveFan(this.fanMapper.mergeEntity(fan, dto), documentChanged);
     return this.findOne(id);
   }
 
@@ -127,6 +139,11 @@ export class FansService {
       documentNumber: dto.documentNumber,
       email,
     });
+    await this.personDocumentPolicy.assertDocumentBelongsTo({
+      userId: user.id,
+      documentNumber: dto.documentNumber,
+      profile: 'FAN',
+    });
 
     const saved = await this.fanRepository.save(
       this.fanMapper.toEntity({
@@ -159,8 +176,12 @@ export class FansService {
       },
       fan.id,
     );
+    const documentChanged = await this.assertDocumentChange(
+      fan,
+      dto.documentNumber,
+    );
 
-    await this.fanRepository.save(this.fanMapper.mergeEntity(fan, dto));
+    await this.saveFan(this.fanMapper.mergeEntity(fan, dto), documentChanged);
     return this.findOne(fan.id);
   }
 
@@ -190,6 +211,39 @@ export class FansService {
     const fan = await this.getFanBySecurityUserOrFail(securityUserId);
     this.assertActiveFan(fan);
     return fan;
+  }
+
+  // Valida el documento nuevo contra el otro perfil; devuelve true si cambió.
+  private async assertDocumentChange(
+    fan: Fan,
+    documentNumber: string | undefined,
+  ): Promise<boolean> {
+    if (documentNumber === undefined || documentNumber === fan.documentNumber) {
+      return false;
+    }
+    await this.personDocumentPolicy.assertDocumentBelongsTo({
+      userId: fan.securityUserId,
+      documentNumber,
+      profile: 'FAN',
+      profileId: fan.id,
+    });
+    return true;
+  }
+
+  // Si el documento cambió, lo propaga al perfil de jugador en la misma transacción.
+  private async saveFan(fan: Fan, documentChanged: boolean): Promise<void> {
+    if (!documentChanged) {
+      await this.fanRepository.save(fan);
+      return;
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(Fan, fan);
+      await this.personDocumentPolicy.propagateDocument(manager, {
+        userId: fan.securityUserId,
+        documentNumber: fan.documentNumber,
+        from: 'FAN',
+      });
+    });
   }
 
   private assertActiveFan(fan: Fan): void {

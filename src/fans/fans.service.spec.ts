@@ -1,4 +1,5 @@
-import type { Repository } from 'typeorm';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { PersonDocumentPolicy } from '../person-identity/person-document.policy';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import { Fan } from './entities/fan.entity';
 import type { FansRepository } from './repositories/fans.repository';
@@ -39,12 +40,27 @@ describe('FansService', () => {
     countFavoriteTeamsByFanIds: jest.fn(async () => new Map<number, number>()),
   };
 
+  const manager = {
+    save: jest.fn(async (_target: unknown, entity: unknown) => entity),
+  };
+  const dataSource = {
+    transaction: jest.fn(async (cb: (m: EntityManager) => Promise<void>) =>
+      cb(manager as unknown as EntityManager),
+    ),
+  };
+  const personDocumentPolicy = {
+    assertDocumentBelongsTo: jest.fn(async () => undefined),
+    propagateDocument: jest.fn(async () => undefined),
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     service = new FansService(
       fanRepository as unknown as Repository<Fan>,
       fansRepository as unknown as FansRepository,
       new FanMapper(),
+      personDocumentPolicy as unknown as PersonDocumentPolicy,
+      dataSource as unknown as DataSource,
     );
   });
 
@@ -158,6 +174,27 @@ describe('FansService', () => {
 
       expect(result.fullName).toBe('Laura M. Ruiz');
       expect(result.phone).toBeNull();
+    });
+
+    it('propaga el documento al perfil de jugador dentro de la transacción', async () => {
+      const user: AuthenticatedUser = { id: 50, email: 'laura@correo.com' };
+      fansRepository.findBySecurityUserId.mockResolvedValueOnce(
+        makeFan({ id: 1, securityUserId: 50 }),
+      );
+      fanRepository.findOne.mockResolvedValueOnce(makeFan());
+
+      await service.updateMyProfile(user, { documentNumber: '99887766' });
+
+      expect(personDocumentPolicy.assertDocumentBelongsTo).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 50, profile: 'FAN', profileId: 1 }),
+      );
+      expect(dataSource.transaction).toHaveBeenCalled();
+      expect(manager.save).toHaveBeenCalled();
+      expect(personDocumentPolicy.propagateDocument).toHaveBeenCalledWith(
+        manager,
+        { userId: 50, documentNumber: '99887766', from: 'FAN' },
+      );
+      expect(fanRepository.save).not.toHaveBeenCalled();
     });
   });
 

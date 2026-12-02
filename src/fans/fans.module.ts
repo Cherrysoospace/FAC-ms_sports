@@ -15,11 +15,13 @@ import { FansController } from './fans.controller';
 import { MeFanController } from './me-fan.controller';
 import { MeFavoriteTeamsController } from './me-favorite-teams.controller';
 import { TeamsModule } from '../teams/teams.module';
+import { PersonIdentityModule } from '../person-identity/person-identity.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Fan, FanTeam, FanPaymentMethod, Ticket, Bet]),
     TeamsModule,
+    PersonIdentityModule,
   ],
   controllers: [FansController, MeFanController, MeFavoriteTeamsController],
   providers: [

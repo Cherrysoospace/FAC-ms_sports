@@ -1,4 +1,5 @@
-import type { Repository } from 'typeorm';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { PersonDocumentPolicy } from '../person-identity/person-document.policy';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import type { Player } from './entities/player.entity';
 import type { PlayersRepository } from './repositories/players.repository';
@@ -45,12 +46,27 @@ describe('PlayerProfileService', () => {
     assertDocumentAvailable: jest.fn(async () => undefined),
   };
 
+  const manager = {
+    save: jest.fn(async (_target: unknown, entity: unknown) => entity),
+  };
+  const dataSource = {
+    transaction: jest.fn(async (cb: (m: EntityManager) => Promise<void>) =>
+      cb(manager as unknown as EntityManager),
+    ),
+  };
+  const personDocumentPolicy = {
+    assertDocumentBelongsTo: jest.fn(async () => undefined),
+    propagateDocument: jest.fn(async () => undefined),
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     service = new PlayerProfileService(
       playerRepository as unknown as Repository<Player>,
       playersRepository as unknown as PlayersRepository,
       playersService as unknown as PlayersService,
+      personDocumentPolicy as unknown as PersonDocumentPolicy,
+      dataSource as unknown as DataSource,
     );
   });
 
@@ -110,6 +126,24 @@ describe('PlayerProfileService', () => {
       expect(playerRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({ position: 'MED', active: true }),
       );
+    });
+
+    it('propaga el documento al perfil de hincha dentro de la transacción', async () => {
+      playersRepository.findBySecurityUserId.mockResolvedValueOnce(
+        makePlayer(),
+      );
+
+      await service.updateMyProfile(user, { documentNumber: '99887766' });
+
+      expect(personDocumentPolicy.assertDocumentBelongsTo).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 88, profile: 'PLAYER', profileId: 7 }),
+      );
+      expect(dataSource.transaction).toHaveBeenCalled();
+      expect(personDocumentPolicy.propagateDocument).toHaveBeenCalledWith(
+        manager,
+        { userId: 88, documentNumber: '99887766', from: 'PLAYER' },
+      );
+      expect(playerRepository.save).not.toHaveBeenCalled();
     });
 
     it('rechaza la edición si el perfil está inactivo', async () => {
