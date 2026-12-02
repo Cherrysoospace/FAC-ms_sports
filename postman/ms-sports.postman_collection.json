@@ -212,6 +212,26 @@
       "value": ""
     },
     {
+      "key": "myTicketCode",
+      "value": ""
+    },
+    {
+      "key": "epaycoCustId",
+      "value": ""
+    },
+    {
+      "key": "epaycoPKey",
+      "value": ""
+    },
+    {
+      "key": "epaycoRefPayco",
+      "value": "192837465"
+    },
+    {
+      "key": "epaycoTransactionId",
+      "value": "TRX-POSTMAN-001"
+    },
+    {
       "key": "myTicket2Id",
       "value": ""
     },
@@ -7235,7 +7255,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 201', () => pm.response.to.have.status(201));",
-                  "if (pm.response.code < 300) pm.collectionVariables.set('myTicketId', pm.response.json().id);"
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('myTicketId', body.id);",
+                  "  pm.collectionVariables.set('myTicketCode', body.code);",
+                  "  pm.test('Boleto inicia en PENDING con checkout ePayco', () => {",
+                  "    pm.expect(body.paymentStatus).to.eql('PENDING');",
+                  "    pm.expect(body.epaycoCheckout).to.be.an('object');",
+                  "  });",
+                  "}"
                 ]
               }
             }
@@ -7260,7 +7288,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"matchId\": {{ferchoMatchId}},\n  \"locationId\": {{ferchoLocationId}},\n  \"price\": 45000\n}",
+              "raw": "{\n  \"matchId\": {{ferchoMatchId}},\n  \"locationId\": {{ferchoLocationId}},\n  \"fanPaymentMethodId\": {{fanPaymentMethodId}},\n  \"price\": 45000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7312,7 +7340,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"matchId\": {{ferchoMatchId}},\n  \"locationId\": {{ferchoLocationId}},\n  \"price\": 45000\n}",
+              "raw": "{\n  \"matchId\": {{ferchoMatchId}},\n  \"locationId\": {{ferchoLocationId}},\n  \"fanPaymentMethodId\": {{fanPaymentMethodId}},\n  \"price\": 45000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7448,7 +7476,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"matchId\": {{ferchoMatch2Id}},\n  \"locationId\": {{ferchoLocationId}},\n  \"price\": 45000\n}",
+              "raw": "{\n  \"matchId\": {{ferchoMatch2Id}},\n  \"locationId\": {{ferchoLocationId}},\n  \"fanPaymentMethodId\": {{fanPaymentMethodId}},\n  \"price\": 45000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7633,6 +7661,74 @@
               "path": [
                 "tickets",
                 "{{ticketId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Webhook confirmación ePayco (público)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pCustId = pm.collectionVariables.get('epaycoCustId') || '';",
+                  "const pKey = pm.collectionVariables.get('epaycoPKey') || '';",
+                  "const refPayco = pm.collectionVariables.get('epaycoRefPayco') || '192837465';",
+                  "const txId = pm.collectionVariables.get('epaycoTransactionId') || 'TRX-POSTMAN-001';",
+                  "const raw = `${pCustId}^${pKey}^${refPayco}^${txId}^45000.00^COP`;",
+                  "const sig = CryptoJS.SHA256(raw).toString(CryptoJS.enc.Hex);",
+                  "pm.collectionVariables.set('epaycoSignature', sig);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Pago aprobado en boleto', () => {",
+                  "    pm.expect(body.received).to.eql(true);",
+                  "    pm.expect(body.paymentStatus).to.eql('APPROVED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"x_cust_id_cliente\": \"{{epaycoCustId}}\",\n  \"x_id_invoice\": \"{{myTicketCode}}\",\n  \"x_ref_payco\": \"{{epaycoRefPayco}}\",\n  \"x_transaction_id\": \"{{epaycoTransactionId}}\",\n  \"x_amount\": \"45000.00\",\n  \"x_currency_code\": \"COP\",\n  \"x_cod_response\": \"1\",\n  \"x_signature\": \"{{epaycoSignature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{sportsUrl}}/tickets/epayco/confirmation",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "epayco",
+                "confirmation"
               ]
             }
           }

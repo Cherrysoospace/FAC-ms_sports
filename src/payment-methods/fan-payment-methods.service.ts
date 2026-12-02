@@ -101,13 +101,20 @@ export class FanPaymentMethodsService {
     const nextReference = dto.reference ?? record.reference;
     const nextAlias = dto.alias ?? record.alias;
     const nextDetails = dto.details ?? record.details;
+    const nextActive = dto.active ?? record.active;
+    const touchesPaymentData =
+      dto.reference !== undefined || dto.details !== undefined;
 
-    this.validateByStrategy({
-      type: record.paymentMethod.type,
-      reference: nextReference,
-      label: nextAlias,
-      details: nextDetails,
-    });
+    // Permite desactivar un método vencido (active: false) sin bloquear el borrado lógico,
+    // pero exige vigencia al modificar datos o mantenerlo/reactivarlo activo.
+    if (nextActive || touchesPaymentData) {
+      this.validateByStrategy({
+        type: record.paymentMethod.type,
+        reference: nextReference,
+        label: nextAlias,
+        details: nextDetails,
+      });
+    }
 
     if (
       dto.reference !== undefined &&

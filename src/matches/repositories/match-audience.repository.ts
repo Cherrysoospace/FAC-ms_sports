@@ -5,6 +5,7 @@ import type {
   IMatchAudiencePort,
   MatchAudienceQuery,
 } from '../../common/contracts';
+import { TicketPaymentStatus } from '../../tickets/enums/ticket-payment-status.enum';
 
 interface AudienceEmailRow {
   email: string | null;
@@ -24,7 +25,7 @@ export class MatchAudienceRepository implements IMatchAudiencePort {
         'FROM fans f ' +
         'INNER JOIN tickets t ON t.fan_id = f.id ' +
         'INNER JOIN matches m ON m.id = t.match_id ' +
-        'WHERE f.active = 1 AND m.id <> ? ' +
+        'WHERE f.active = 1 AND m.id <> ? AND t.payment_status <> ? ' +
         'AND (m.home_team_id IN (?, ?) OR m.away_team_id IN (?, ?)) ' +
         'UNION ' +
         'SELECT DISTINCT f.email AS email ' +
@@ -40,6 +41,7 @@ export class MatchAudienceRepository implements IMatchAudiencePort {
         'WHERE f.active = 1 AND ft.team_id IN (?, ?)',
       [
         query.matchId,
+        TicketPaymentStatus.REJECTED,
         query.homeTeamId,
         query.awayTeamId,
         query.homeTeamId,
@@ -63,7 +65,7 @@ export class MatchAudienceRepository implements IMatchAudiencePort {
       'SELECT DISTINCT f.email AS email ' +
         'FROM fans f ' +
         'INNER JOIN tickets t ON t.fan_id = f.id ' +
-        'WHERE f.active = 1 AND t.match_id = ? ' +
+        'WHERE f.active = 1 AND t.match_id = ? AND t.payment_status <> ? ' +
         'UNION ' +
         'SELECT DISTINCT f.email AS email ' +
         'FROM fans f ' +
@@ -76,6 +78,7 @@ export class MatchAudienceRepository implements IMatchAudiencePort {
         'WHERE f.active = 1 AND ft.team_id IN (?, ?)',
       [
         query.matchId,
+        TicketPaymentStatus.REJECTED,
         query.matchId,
         BetStatus.CANCELLED,
         query.homeTeamId,

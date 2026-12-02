@@ -45,7 +45,7 @@ export class EpaycoPaymentGateway implements IPaymentGateway {
       `http://localhost:${port}/gestion-deportiva/tickets/epayco/confirmation`;
     const responseUrl =
       this.readConfig('EPAYCO_RESPONSE_URL') ||
-      'http://localhost:3000/tickets/payment-response';
+      'http://localhost:3000/boletos/respuesta';
     const testMode =
       this.readConfig('EPAYCO_TEST').toLowerCase() !== 'false';
 

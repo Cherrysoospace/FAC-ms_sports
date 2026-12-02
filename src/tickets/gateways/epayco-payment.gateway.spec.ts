@@ -16,7 +16,7 @@ function makeConfigService(
     EPAYCO_TEST: 'true',
     EPAYCO_CONFIRMATION_URL:
       'https://ngrok.example/gestion-deportiva/tickets/epayco/confirmation',
-    EPAYCO_RESPONSE_URL: 'http://localhost:3000/tickets/payment-response',
+    EPAYCO_RESPONSE_URL: 'http://localhost:3000/boletos/respuesta',
     ...overrides,
   };
 
@@ -67,13 +67,37 @@ describe('EpaycoPaymentGateway', () => {
       taxBase: '45000.00',
       confirmationUrl:
         'https://ngrok.example/gestion-deportiva/tickets/epayco/confirmation',
-      responseUrl: 'http://localhost:3000/tickets/payment-response',
+      responseUrl: 'http://localhost:3000/boletos/respuesta',
       extra1: '90',
       extra2: '12',
       extra3: 'CARD',
     });
     expect(JSON.stringify(payload)).not.toContain('priv_secret_999');
     expect(JSON.stringify(payload)).not.toContain('p_key_secret_abc');
+  });
+
+  it('usa http://localhost:3000/boletos/respuesta como fallback cuando EPAYCO_RESPONSE_URL no está definida', () => {
+    const gateway = new EpaycoPaymentGateway(
+      makeConfigService({ EPAYCO_RESPONSE_URL: undefined }),
+    );
+
+    const payload = gateway.buildCheckoutPayload({
+      invoice: 'TKT-M10-L7-ABCDEF12',
+      amount: 45000,
+      name: 'Boleto Leones vs Tigres',
+      description: 'Localidad Tribuna Norte - Partido #10',
+      ticketId: 90,
+      fanPaymentMethodId: 12,
+      paymentMethodType: 'CARD',
+      customer: {
+        name: 'Sofía Castro',
+        email: 'sofia@correo.com',
+        documentNumber: '1009988776',
+        phone: null,
+      },
+    });
+
+    expect(payload.responseUrl).toBe('http://localhost:3000/boletos/respuesta');
   });
 
   it('lanza error si falta EPAYCO_PUBLIC_KEY al generar el checkout', () => {

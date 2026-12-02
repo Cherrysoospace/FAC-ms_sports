@@ -313,6 +313,21 @@ describe('BetsService', () => {
       });
     });
 
+    it('rechaza editar una apuesta si el torneo ya finalizó o fue cancelado', async () => {
+      const fan = createFan(5);
+      const closedBet = createBet({
+        match: createMatch({ tournamentStatus: TournamentStatus.FINISHED }),
+      });
+
+      fansService.getActiveFanBySecurityUserOrFail.mockResolvedValueOnce(fan);
+      betsRepository.findOneWithRelations.mockResolvedValueOnce(closedBet);
+
+      await expect(
+        service.updateMine(user, 44, { amount: 70000 }),
+      ).rejects.toThrow('ya terminó o fue cancelado');
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
     it('cancela apuesta pendiente devolviendo el valor apostado y notifica', async () => {
       const fan = createFan(5);
       const match = createMatch();

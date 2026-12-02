@@ -152,7 +152,7 @@ function createCheckoutPayload(
     external: 'false',
     confirmationUrl:
       'http://localhost:3001/gestion-deportiva/tickets/epayco/confirmation',
-    responseUrl: 'http://localhost:3000/tickets/payment-response',
+    responseUrl: 'http://localhost:3000/boletos/respuesta',
     extra1: '90',
     extra2: '12',
     extra3: 'CARD',
