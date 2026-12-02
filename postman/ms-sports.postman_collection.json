@@ -243,7 +243,7 @@
   "item": [
     {
       "name": "00 · Autenticación (ms_security)",
-      "description": "Login con el usuario de la semilla. Guarda el token (Bearer de toda la colección), un runId para nombres únicos y las fechas del torneo calculadas desde hoy.",
+      "description": "Login con el usuario de la semilla. Guarda el token (Bearer de toda la colección), un runId para nombres únicos y las fechas del torneo calculadas desde hoy. Una cuenta recién registrada no recibe ningún rol deportivo: el aficionado de prueba se asigna el rol AFICIONADO con POST /api/profile/me/roles (los permisos se resuelven en ms_security en cada petición, no hace falta repetir el login).",
       "item": [
         {
           "name": "Login administrador",
@@ -362,7 +362,7 @@
           }
         },
         {
-          "name": "Login aficionado (rol AFICIONADO por defecto)",
+          "name": "Login aficionado",
           "event": [
             {
               "listen": "test",
@@ -404,6 +404,114 @@
                 "api",
                 "auth",
                 "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Elegir perfil de hincha (rol AFICIONADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol asignado o ya lo tenía', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"AFICIONADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{securityUrl}}/api/profile/me/roles",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "me",
+                "roles"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[400] Rol fuera de la lista blanca",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{securityUrl}}/api/profile/me/roles",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "me",
+                "roles"
               ]
             }
           }
@@ -8695,8 +8803,62 @@
     },
     {
       "name": "28 · Perfil de jugador (herencia hincha/jugador · Cristhian)",
-      "description": "El mismo usuario que ya tiene perfil de aficionado (fanToken) completa su perfil de jugador: un usuario puede ser hincha y jugador a la vez.",
+      "description": "El mismo usuario que ya tiene perfil de aficionado (fanToken) se asigna también el rol JUGADOR y luego completa su perfil de jugador: un usuario puede ser hincha y jugador a la vez.",
       "item": [
+        {
+          "name": "Elegir perfil de jugador (rol JUGADOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol asignado o ya lo tenía', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"JUGADOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{securityUrl}}/api/profile/me/roles",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "me",
+                "roles"
+              ]
+            }
+          }
+        },
         {
           "name": "Autorregistrar mi perfil de jugador",
           "event": [
