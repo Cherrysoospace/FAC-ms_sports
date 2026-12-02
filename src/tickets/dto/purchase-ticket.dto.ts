@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsNumber, Max, Min } from 'class-validator';
 
-// Compra de boleto del aficionado autenticado (POST /me/tickets).
+// Compra de boleto del aficionado autenticado con pago ePayco (POST /me/tickets).
 export class PurchaseTicketDto {
   @Type(() => Number)
   @Min(1, { message: 'El identificador del partido no es válido' })
@@ -15,16 +15,21 @@ export class PurchaseTicketDto {
   })
   locationId!: number;
 
-  @IsOptional()
+  @Type(() => Number)
+  @Min(1, { message: 'El identificador del método de pago no es válido' })
+  @IsInt({
+    message: 'El método de pago es obligatorio y debe ser un número entero',
+  })
+  fanPaymentMethodId!: number;
+
   @Type(() => Number)
   @Max(99999999.99, {
     message: 'El precio del boleto supera el máximo permitido',
   })
-  @Min(0, { message: 'El precio del boleto no puede ser negativo' })
+  @Min(1, { message: 'El precio del boleto debe ser mayor a 0' })
   @IsNumber(
     { maxDecimalPlaces: 2 },
     { message: 'El precio del boleto debe ser un número válido' },
   )
-  price?: number;
+  price!: number;
 }
-

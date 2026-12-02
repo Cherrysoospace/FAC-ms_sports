@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Bet } from '../../bets/entities/bet.entity';
+import { Ticket } from '../../tickets/entities/ticket.entity';
 import { FanPaymentMethod } from '../entities/fan-payment-method.entity';
 
 export interface FanPaymentMethodFilters {
@@ -20,6 +21,8 @@ export class FanPaymentMethodsRepository {
     private readonly fanPaymentMethodRepository: Repository<FanPaymentMethod>,
     @InjectRepository(Bet)
     private readonly betRepository: Repository<Bet>,
+    @InjectRepository(Ticket)
+    private readonly ticketRepository: Repository<Ticket>,
   ) {}
 
   private withRelations(): SelectQueryBuilder<FanPaymentMethod> {
@@ -81,6 +84,12 @@ export class FanPaymentMethodsRepository {
 
   countBets(fanPaymentMethodId: number): Promise<number> {
     return this.betRepository.count({
+      where: { fanPaymentMethod: { id: fanPaymentMethodId } },
+    });
+  }
+
+  countTickets(fanPaymentMethodId: number): Promise<number> {
+    return this.ticketRepository.count({
       where: { fanPaymentMethod: { id: fanPaymentMethodId } },
     });
   }

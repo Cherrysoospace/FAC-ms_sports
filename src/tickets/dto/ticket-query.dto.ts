@@ -1,6 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { TrimSpaces } from '../../common/validation';
+import { TicketPaymentStatus } from '../enums/ticket-payment-status.enum';
 
 // Filtros administrativos de GET /tickets.
 export class TicketQueryDto {
@@ -33,5 +41,11 @@ export class TicketQueryDto {
   @MaxLength(40, { message: 'El código no puede superar 40 caracteres' })
   @IsString({ message: 'El código debe ser texto' })
   code?: string;
+
+  @IsOptional()
+  @IsEnum(TicketPaymentStatus, {
+    message: 'El estado de pago del boleto no es válido',
+  })
+  paymentStatus?: TicketPaymentStatus;
 }
 

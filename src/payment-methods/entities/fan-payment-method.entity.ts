@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Fan } from '../../fans/entities/fan.entity';
 import { Bet } from '../../bets/entities/bet.entity';
+import { Ticket } from '../../tickets/entities/ticket.entity';
 import { PaymentMethod } from './payment-method.entity';
 
 /**
@@ -63,5 +64,11 @@ export class FanPaymentMethod {
   // MétodoPago-Aficionado 1 — n Apuesta (diagrama, R26)
   @OneToMany(() => Bet, (bet) => bet.fanPaymentMethod, { cascade: false })
   bets?: Bet[];
+
+  // MétodoPago-Aficionado 1 — n Boleto (pago electrónico de entradas, HU-GE-04 #18)
+  @OneToMany(() => Ticket, (ticket) => ticket.fanPaymentMethod, {
+    cascade: false,
+  })
+  tickets?: Ticket[];
 }
 

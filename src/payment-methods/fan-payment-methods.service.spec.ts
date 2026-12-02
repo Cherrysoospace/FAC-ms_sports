@@ -106,6 +106,7 @@ describe('Métodos de pago (PaymentMethodsService y FanPaymentMethodsService)', 
       findOneWithRelations: jest.fn(),
       findDuplicate: jest.fn(async () => null as FanPaymentMethod | null),
       countBets: jest.fn(async () => 0),
+      countTickets: jest.fn(async () => 0),
     };
     const fansService = {
       getFanBySecurityUserOrFail: jest.fn(async () => makeFan(1)),
@@ -206,6 +207,14 @@ describe('Métodos de pago (PaymentMethodsService y FanPaymentMethodsService)', 
       fpmCustomRepo.countBets.mockResolvedValueOnce(2);
 
       await expect(service.removeMine(user, 12)).rejects.toThrow('2 apuestas');
+      expect(fpmRepo.remove).not.toHaveBeenCalled();
+    });
+
+    it('bloquea con 409 eliminar un método propio asociado a boletos', async () => {
+      fpmCustomRepo.findOneWithRelations.mockResolvedValueOnce(makeFanMethod());
+      fpmCustomRepo.countTickets.mockResolvedValueOnce(1);
+
+      await expect(service.removeMine(user, 12)).rejects.toThrow('1 boleto');
       expect(fpmRepo.remove).not.toHaveBeenCalled();
     });
   });

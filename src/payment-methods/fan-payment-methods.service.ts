@@ -12,7 +12,7 @@ import {
   ErrorCase,
   ResourceNotFoundException,
 } from '../common/exceptions';
-import { formatCount } from '../common/text/spanish-list';
+import { joinList, plural } from '../common/text/spanish-list';
 import { FansService } from '../fans/fans.service';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import { FanPaymentMethod } from './entities/fan-payment-method.entity';
@@ -139,11 +139,18 @@ export class FanPaymentMethodsService {
     const record = await this.getFanPaymentMethodOrFail(id);
     this.assertOwnership(record, fan.id);
 
-    const bets = await this.fanPaymentMethodsRepository.countBets(id);
-    if (bets > 0) {
+    const [bets, tickets] = await Promise.all([
+      this.fanPaymentMethodsRepository.countBets(id),
+      this.fanPaymentMethodsRepository.countTickets(id),
+    ]);
+    const associations = [
+      plural(bets, 'apuesta', 'apuestas'),
+      plural(tickets, 'boleto', 'boletos'),
+    ].filter((item): item is string => item !== null);
+    if (associations.length > 0) {
       throw new BusinessRuleException(
         `No se puede eliminar el método de pago '${record.alias}' porque tiene ` +
-          `${formatCount(bets, 'apuesta', 'apuestas')} asociadas. ` +
+          `${joinList(associations)} asociados. ` +
           'Desactívelo con PATCH { "active": false }',
       );
     }

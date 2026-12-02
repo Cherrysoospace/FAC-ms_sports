@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import type { ITicketCapacityPort } from '../../common/contracts';
 import {
   CountRow,
@@ -8,6 +8,10 @@ import {
   toCountMap,
 } from '../../common/database/query.util';
 import { Ticket } from '../entities/ticket.entity';
+import { TicketPaymentStatus } from '../enums/ticket-payment-status.enum';
+
+export const ACTIVE_CAPACITY_PAYMENT_STATUSES: readonly TicketPaymentStatus[] =
+  [TicketPaymentStatus.PENDING, TicketPaymentStatus.APPROVED];
 
 export interface TicketFilters {
   matchId?: number;
@@ -15,6 +19,7 @@ export interface TicketFilters {
   locationId?: number;
   tournamentId?: number;
   code?: string;
+  paymentStatus?: TicketPaymentStatus;
 }
 
 interface MaxSoldRow {
@@ -39,7 +44,9 @@ export class TicketsRepository implements ITicketCapacityPort {
       .innerJoinAndSelect('match.awayTeam', 'awayTeam')
       .innerJoinAndSelect('match.venue', 'venue')
       .innerJoinAndSelect('ticket.fan', 'fan')
-      .innerJoinAndSelect('ticket.location', 'location');
+      .innerJoinAndSelect('ticket.location', 'location')
+      .leftJoinAndSelect('ticket.fanPaymentMethod', 'fanPaymentMethod')
+      .leftJoinAndSelect('fanPaymentMethod.paymentMethod', 'paymentMethod');
   }
 
   findByFilters(filters: TicketFilters): Promise<Ticket[]> {
@@ -68,6 +75,11 @@ export class TicketsRepository implements ITicketCapacityPort {
       const term = `%${escapeLike(filters.code.trim().toLowerCase())}%`;
       qb.andWhere("LOWER(ticket.code) LIKE :term ESCAPE '\\\\'", { term });
     }
+    if (filters.paymentStatus !== undefined) {
+      qb.andWhere('ticket.paymentStatus = :paymentStatus', {
+        paymentStatus: filters.paymentStatus,
+      });
+    }
 
     return qb.getMany();
   }
@@ -89,6 +101,16 @@ export class TicketsRepository implements ITicketCapacityPort {
     });
   }
 
+  findByCodeForUpdate(
+    code: string,
+    manager: EntityManager,
+  ): Promise<Ticket | null> {
+    return manager.findOne(Ticket, {
+      where: { code },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
   async countByMatchGroupedByLocation(
     matchId: number,
   ): Promise<Map<number, number>> {
@@ -97,6 +119,9 @@ export class TicketsRepository implements ITicketCapacityPort {
       .select('ticket.location_id', 'id')
       .addSelect('COUNT(ticket.id)', 'total')
       .where('ticket.match_id = :matchId', { matchId })
+      .andWhere('ticket.payment_status IN (:...statuses)', {
+        statuses: ACTIVE_CAPACITY_PAYMENT_STATUSES,
+      })
       .groupBy('ticket.location_id')
       .getRawMany<CountRow>();
 
@@ -112,7 +137,11 @@ export class TicketsRepository implements ITicketCapacityPort {
       ? manager.getRepository(Ticket)
       : this.ticketRepository;
     return repo.count({
-      where: { match: { id: matchId }, location: { id: locationId } },
+      where: {
+        match: { id: matchId },
+        location: { id: locationId },
+        paymentStatus: In([...ACTIVE_CAPACITY_PAYMENT_STATUSES]),
+      },
     });
   }
 
@@ -125,7 +154,7 @@ export class TicketsRepository implements ITicketCapacityPort {
   async maxSoldPerMatchByLocationId(locationId: number): Promise<number> {
     const rows: MaxSoldRow[] = await this.ticketRepository.query(
       'SELECT COALESCE(MAX(sold), 0) AS maxSold ' +
-        'FROM (SELECT COUNT(id) AS sold FROM tickets WHERE location_id = ? GROUP BY match_id) AS per_match',
+        "FROM (SELECT COUNT(id) AS sold FROM tickets WHERE location_id = ? AND payment_status IN ('PENDING', 'APPROVED') GROUP BY match_id) AS per_match",
       [locationId],
     );
     return Number(rows[0]?.maxSold ?? 0);
@@ -143,4 +172,3 @@ export class TicketsRepository implements ITicketCapacityPort {
     });
   }
 }
-

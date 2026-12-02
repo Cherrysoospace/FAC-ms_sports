@@ -24,6 +24,12 @@ export class CreateTicketDto {
 
   @IsOptional()
   @Type(() => Number)
+  @Min(1, { message: 'El identificador del método de pago no es válido' })
+  @IsInt({ message: 'El método de pago debe ser un número entero' })
+  fanPaymentMethodId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
   @Max(99999999.99, {
     message: 'El precio del boleto supera el máximo permitido',
   })
