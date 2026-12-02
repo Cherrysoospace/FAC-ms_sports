@@ -121,7 +121,7 @@ export class PlayersService {
     return { message: `Jugador #${id} eliminado correctamente` };
   }
 
-  private async assertDocumentAvailable(
+  async assertDocumentAvailable(
     documentNumber: string,
     excludeId?: number,
   ): Promise<void> {

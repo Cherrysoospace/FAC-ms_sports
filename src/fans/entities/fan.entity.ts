@@ -13,17 +13,18 @@ import { Bet } from '../../bets/entities/bet.entity';
 
 /**
  * Aficionado del diagrama de clases. Se vincula uno a uno con el usuario
- * autenticado en ms_security mediante `securityUserId` (claim `sub` del JWT).
+ * autenticado en ms_security mediante la columna `user_id` (claim `sub` del
+ * JWT). No hay llave foránea porque el usuario vive en otra base de datos.
  */
 @Entity('fans')
-@Unique('UQ_fans_security_user_id', ['securityUserId'])
+@Unique('UQ_fans_user_id', ['securityUserId'])
 @Unique('UQ_fans_document_number', ['documentNumber'])
 @Unique('UQ_fans_email', ['email'])
 export class Fan {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ name: 'security_user_id', type: 'int' })
+  @Column({ name: 'user_id', type: 'int' })
   securityUserId!: number;
 
   @Column({ name: 'full_name', type: 'varchar', length: 120 })

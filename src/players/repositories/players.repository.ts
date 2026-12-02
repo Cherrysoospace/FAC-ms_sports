@@ -106,6 +106,25 @@ export class PlayersRepository {
     return qb.getOne();
   }
 
+  findBySecurityUserId(securityUserId: number): Promise<Player | null> {
+    return this.playerRepository.findOne({ where: { securityUserId } });
+  }
+
+  findByEmailIgnoringCase(
+    email: string,
+    excludeId?: number,
+  ): Promise<Player | null> {
+    const qb = this.playerRepository
+      .createQueryBuilder('player')
+      .where('LOWER(player.email) = LOWER(:email)', { email });
+
+    if (excludeId !== undefined) {
+      qb.andWhere('player.id <> :excludeId', { excludeId });
+    }
+
+    return qb.getOne();
+  }
+
   // Equipos con contrato vigente hoy de varios jugadores en una sola consulta.
   async currentTeamsByPlayerIds(
     ids: number[],

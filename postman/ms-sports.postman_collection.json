@@ -234,6 +234,10 @@
     {
       "key": "goalDisposableId",
       "value": ""
+    },
+    {
+      "key": "myPlayerId",
+      "value": ""
     }
   ],
   "item": [
@@ -8688,6 +8692,212 @@
         }
       ],
       "description": "HU-GC-08b. Para el caso 200 cargue primero el escenario de prueba con `npm run seed:development` (en ms-sports). El script crea el torneo \"Copa Desarrollo (seed)\" (grupo A con 3 equipos: 2 partidos FINISHED y 1 en curso con anotaciones; final con 1 partido FINISHED) e imprime `developmentTournamentId = <id>`. Copie ese id en la variable de colección {{developmentTournamentId}}. Si el torneo ya existe, el script solo vuelve a imprimir su id."
+    },
+    {
+      "name": "28 · Perfil de jugador (herencia hincha/jugador · Cristhian)",
+      "description": "El mismo usuario que ya tiene perfil de aficionado (fanToken) completa su perfil de jugador: un usuario puede ser hincha y jugador a la vez.",
+      "item": [
+        {
+          "name": "Autorregistrar mi perfil de jugador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado o ya existía', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('myPlayerId', pm.response.json().id);",
+                  "  pm.test('Queda ligado al usuario', () => pm.expect(pm.response.json().securityUserId).to.be.a('number'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jugador Postman\",\n  \"documentNumber\": \"20{{runId}}\",\n  \"birthDate\": \"1998-05-20\",\n  \"nationality\": \"Colombia\",\n  \"position\": \"DEL\",\n  \"heightCm\": 178,\n  \"dominantFoot\": \"RIGHT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{sportsUrl}}/me/player",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "player"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[409] Segundo perfil de jugador del mismo usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 perfil repetido', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jugador Postman\",\n  \"documentNumber\": \"21{{runId}}\",\n  \"birthDate\": \"1998-05-20\",\n  \"nationality\": \"Colombia\",\n  \"position\": \"DEL\",\n  \"heightCm\": 178\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{sportsUrl}}/me/player",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "player"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ver mi perfil de jugador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con mi perfil', () => pm.response.to.have.status(200));",
+                  "pm.test('Tiene correo del usuario', () => pm.expect(pm.response.json().email).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/player",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "player"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Actualizar mi perfil de jugador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 actualizado', () => pm.response.to.have.status(200));",
+                  "pm.test('Posición nueva', () => pm.expect(pm.response.json().position).to.eql('MED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"position\": \"MED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{sportsUrl}}/me/player",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "player"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

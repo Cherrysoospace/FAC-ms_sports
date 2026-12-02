@@ -7,6 +7,9 @@ export class PlayerTeamSummaryDto {
 
 export class PlayerResponseDto {
   id!: number;
+  // null si el jugador no tiene cuenta en ms_security
+  securityUserId!: number | null;
+  email!: string | null;
   fullName!: string;
   documentNumber!: string;
   // 'YYYY-MM-DD'

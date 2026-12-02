@@ -13,9 +13,19 @@ import { Goal } from '../../goals/entities/goal.entity';
 
 @Entity('players')
 @Unique('UQ_players_document_number', ['documentNumber'])
+@Unique('UQ_players_user_id', ['securityUserId'])
+@Unique('UQ_players_email', ['email'])
 export class Player {
   @PrimaryGeneratedColumn()
   id!: number;
+
+  // Usuario de ms_security (sin llave foránea: otra base de datos).
+  // null cuando lo registró un administrador y no tiene cuenta.
+  @Column({ name: 'user_id', type: 'int', nullable: true })
+  securityUserId!: number | null;
+
+  @Column({ name: 'email', type: 'varchar', length: 150, nullable: true })
+  email!: string | null;
 
   @Column({ name: 'full_name', type: 'varchar', length: 120 })
   fullName!: string;

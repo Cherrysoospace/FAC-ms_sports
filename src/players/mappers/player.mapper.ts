@@ -1,6 +1,7 @@
 import { Player } from '../entities/player.entity';
 import { CreatePlayerDto } from '../dto/create-player.dto';
 import { UpdatePlayerDto } from '../dto/update-player.dto';
+import { UpdateMyPlayerDto } from '../dto/update-my-player.dto';
 import {
   PlayerResponseDto,
   PlayerTeamSummaryDto,
@@ -12,9 +13,17 @@ export interface PlayerExtras {
   currentTeams: PlayerTeamSummaryDto[];
 }
 
+// Usuario de ms_security dueño del perfil (autorregistro).
+export interface PlayerOwner {
+  securityUserId: number;
+  email: string;
+}
+
 export class PlayerMapper {
-  static toEntity(dto: CreatePlayerDto): Player {
+  static toEntity(dto: CreatePlayerDto, owner?: PlayerOwner): Player {
     const entity = new Player();
+    entity.securityUserId = owner?.securityUserId ?? null;
+    entity.email = owner?.email ?? null;
     entity.fullName = dto.fullName;
     entity.documentNumber = dto.documentNumber;
     entity.birthDate = dto.birthDate;
@@ -26,7 +35,10 @@ export class PlayerMapper {
     return entity;
   }
 
-  static mergeEntity(entity: Player, dto: UpdatePlayerDto): Player {
+  static mergeEntity(
+    entity: Player,
+    dto: UpdatePlayerDto | UpdateMyPlayerDto,
+  ): Player {
     if (dto.fullName !== undefined) entity.fullName = dto.fullName;
     if (dto.documentNumber !== undefined) {
       entity.documentNumber = dto.documentNumber;
@@ -38,7 +50,8 @@ export class PlayerMapper {
     if (dto.dominantFoot !== undefined) {
       entity.dominantFoot = dto.dominantFoot ?? null;
     }
-    if (dto.active !== undefined) entity.active = dto.active;
+    if ('email' in dto && dto.email !== undefined) entity.email = dto.email;
+    if ('active' in dto && dto.active !== undefined) entity.active = dto.active;
     return entity;
   }
 
@@ -48,6 +61,8 @@ export class PlayerMapper {
   ): PlayerResponseDto {
     const dto = new PlayerResponseDto();
     dto.id = entity.id;
+    dto.securityUserId = entity.securityUserId ?? null;
+    dto.email = entity.email ?? null;
     dto.fullName = entity.fullName;
     dto.documentNumber = entity.documentNumber;
     dto.birthDate = entity.birthDate;
