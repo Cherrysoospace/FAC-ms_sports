@@ -35,6 +35,7 @@ class TokenEchoController {
 
 function contextFor(authorization?: string): ExecutionContext {
   return {
+    getType: () => 'http',
     switchToHttp: () => ({
       getRequest: () => ({
         headers: { authorization },
@@ -64,6 +65,15 @@ describe('RequestTokenInterceptor', () => {
     expect(result).toBe('ok');
     expect(tokenInsideAsync).toBe('jwt-123');
     expect(getCurrentRequestToken()).toBeNull();
+  });
+
+  it('no toca los contextos que no son HTTP', async () => {
+    const wsContext = { getType: () => 'ws' } as unknown as ExecutionContext;
+    const next: CallHandler = { handle: () => defer(async () => 'ws-ok') };
+
+    await expect(
+      lastValueFrom(interceptor.intercept(wsContext, next)),
+    ).resolves.toBe('ws-ok');
   });
 
   it('cuando no hay header Bearer devuelve null y continúa sin error', async () => {

@@ -11,5 +11,7 @@ import { SecurityGuard } from './security.guard';
     { provide: APP_GUARD, useClass: SecurityGuard },
     { provide: APP_INTERCEPTOR, useClass: RequestTokenInterceptor },
   ],
+  // Lo reutilizan los gateways para validar permisos de sockets
+  exports: [PermissionValidationClient],
 })
 export class SecurityModule {}

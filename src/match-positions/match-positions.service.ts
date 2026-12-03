@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { MatchPosition } from './entities/match-position.entity';
 import { MatchPositionsRepository } from './repositories/match-positions.repository';
 import { BoardMapper } from './mappers/board.mapper';
@@ -17,15 +17,19 @@ import { Player } from '../players/entities/player.entity';
 import { TeamPlayersService } from '../team-players/team-players.service';
 import { TeamPlayerResponseDto } from '../team-players/dto/team-player-response.dto';
 import { ContractStage } from '../team-players/enums/contract-stage.enum';
+import { MatchPositionsGateway } from '../gateways/match-positions/match-positions.gateway';
 import { ApplicationException, ErrorCase } from '../common/exceptions';
 
 // HU-GC-09: seguimiento espacial de jugadores y pelota en un partido.
 @Injectable()
 export class MatchPositionsService {
+  private readonly logger = new Logger(MatchPositionsService.name);
+
   constructor(
     private readonly positionsRepository: MatchPositionsRepository,
     private readonly matchesService: MatchesService,
     private readonly teamPlayersService: TeamPlayersService,
+    private readonly gateway: MatchPositionsGateway,
   ) {}
 
   /**
@@ -67,7 +71,19 @@ export class MatchPositionsService {
     });
 
     await this.positionsRepository.saveSnapshot(positions);
+    await this.publishBoard(match.id);
     return { matchId: match.id, recorded: positions.length, recordedAt };
+  }
+
+  // Emite la pizarra por socket; si falla no afecta lo ya guardado
+  private async publishBoard(matchId: number): Promise<void> {
+    try {
+      this.gateway.broadcastBoard(matchId, await this.board(matchId));
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo emitir la pizarra del partido #${matchId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // Estado actual de la pizarra: participantes, pelota y su última posición.

@@ -13,6 +13,7 @@ const TOKEN = `h.${Buffer.from(JSON.stringify({ sub: '3', email: 'admin@uc.edu.c
 
 function contextFor(request: Partial<AuthenticatedRequest>): ExecutionContext {
   return {
+    getType: () => 'http',
     getHandler: () => () => undefined,
     getClass: () => class {},
     switchToHttp: () => ({ getRequest: () => request }),
@@ -48,6 +49,12 @@ describe('SecurityGuard', () => {
   it('deja pasar las rutas públicas sin consultar ms_security', async () => {
     isPublic = true;
     await expect(guard.canActivate(contextFor(request()))).resolves.toBe(true);
+    expect(isAllowed).not.toHaveBeenCalled();
+  });
+
+  it('ignora los contextos que no son HTTP (gateways)', async () => {
+    const wsContext = { getType: () => 'ws' } as unknown as ExecutionContext;
+    await expect(guard.canActivate(wsContext)).resolves.toBe(true);
     expect(isAllowed).not.toHaveBeenCalled();
   });
 
