@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddUserIdToFansAndPlayers1795246000000 implements MigrationInterface {
-  name = 'AddUserIdToFansAndPlayers1795246000000';
+export class AddUserIdToFansAndPlayers1795247000000 implements MigrationInterface {
+  name = 'AddUserIdToFansAndPlayers1795247000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
