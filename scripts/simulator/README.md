@@ -53,32 +53,54 @@ sobrescribir las ya definidas).
 | `SIMULATOR_EMAIL` | (obligatoria) |
 | `SIMULATOR_PASSWORD` | (obligatoria) |
 
-## Docker (para docker-compose)
+## Docker
 
-Ejemplo de imagen (contexto: `scripts/simulator`):
+Imagen basada en `python:3.12-slim`, usuario no root, sin credenciales dentro. El
+`ENTRYPOINT` es `simulate_positions.py`: los argumentos del `run` son el `matchId` y
+las opciones. Por defecto trae `MS_SECURITY=http://ms-security:8181` y
+`SPORTS_API_URL=http://ms-sports:3001/gestion-deportiva` (nombres de servicio de
+compose); se sobrescriben con `-e`/`environment`.
 
-```dockerfile
-FROM python:3.12-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-ENTRYPOINT ["python", "simulate_positions.py"]
+```bash
+docker build -t fac-simulator ./scripts/simulator
 ```
 
-Servicio de compose (el matchId se pasa como comando; dentro de la red usar los
-nombres de servicio, no `localhost`):
+Ejecución suelta (ms_security y ms-sports corriendo en el host). En Docker Desktop de
+Windows `--network host` no sirve; se usa `host.docker.internal`:
+
+```bash
+docker run --rm   -e MS_SECURITY=http://host.docker.internal:8181   -e SPORTS_API_URL=http://host.docker.internal:3001/gestion-deportiva   -e SIMULATOR_EMAIL=simulador@uc.edu.co   -e SIMULATOR_PASSWORD=...   fac-simulator 44 --interval-ms 1500
+```
+
+Listener de la pizarra (cambiando el entrypoint; en Git Bash anteponer
+`MSYS_NO_PATHCONV=1` si se pasan rutas absolutas):
+
+```bash
+docker run --rm --entrypoint python <mismas -e> fac-simulator board_listener.py 44
+```
+
+### Servicio sugerido para docker-compose
+
+No debe arrancar con `up`; se lanza a demanda con el id del partido:
 
 ```yaml
 simulator:
   build: ./scripts/simulator
-  command: ["3", "--interval-ms", "1500"]
+  profiles: ["tools"]
+  depends_on:
+    - ms-sports
+    - ms-security
   environment:
-    MS_SECURITY: http://ms_security:8181
-    SPORTS_API_URL: http://ms_sports:3001/gestion-deportiva
-    SIMULATOR_EMAIL: simulador@uc.edu.co
+    MS_SECURITY: http://ms-security:8181
+    SPORTS_API_URL: http://ms-sports:3001/gestion-deportiva
+    SIMULATOR_EMAIL: ${SIMULATOR_EMAIL}
     SIMULATOR_PASSWORD: ${SIMULATOR_PASSWORD}
-  depends_on: [ms_sports]
 ```
 
-Con `docker run`: `docker run --rm --network host -e SIMULATOR_EMAIL=... -e SIMULATOR_PASSWORD=... simulator 3`.
+```bash
+docker compose run --rm simulator 44
+docker compose run --rm simulator 44 --interval-ms 1000
+docker compose run --rm --entrypoint python simulator board_listener.py 44
+```
+
+`SIMULATOR_EMAIL` y `SIMULATOR_PASSWORD` se toman del `.env` del compose.
