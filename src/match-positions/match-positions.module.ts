@@ -6,20 +6,16 @@ import { TeamPlayersModule } from '../team-players/team-players.module';
 import { MatchPositionsController } from './match-positions.controller';
 import { MatchPositionsService } from './match-positions.service';
 import { MatchPositionsRepository } from './repositories/match-positions.repository';
-import { PositionSimulator } from './simulation/position-simulator';
+import { MatchPositionsGatewayModule } from '../gateways/match-positions/match-positions-gateway.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([MatchPosition]),
     MatchesModule,
     TeamPlayersModule,
+    MatchPositionsGatewayModule,
   ],
   controllers: [MatchPositionsController],
-  // PositionSimulator solo actúa con SIMULATE_POSITIONS=true (desarrollo/demo)
-  providers: [
-    MatchPositionsService,
-    MatchPositionsRepository,
-    PositionSimulator,
-  ],
+  providers: [MatchPositionsService, MatchPositionsRepository],
 })
 export class MatchPositionsModule {}

@@ -1,0 +1,4 @@
+python-dotenv==1.2.4
+requests==2.34.2
+python-socketio[client]==5.19.0
+websocket-client==1.9.2

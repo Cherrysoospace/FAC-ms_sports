@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { corsOrigins } from './common/config/cors-origins';
 import { RequestValidationException } from './common/exceptions';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 
@@ -13,9 +14,7 @@ async function bootstrap() {
 
   // El frontend (Next.js) llama directamente a este microservicio.
   app.enableCors({
-    origin: (process.env.CORS_ORIGINS ?? 'http://localhost:3000')
-      .split(',')
-      .map((origin) => origin.trim()),
+    origin: corsOrigins(),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });

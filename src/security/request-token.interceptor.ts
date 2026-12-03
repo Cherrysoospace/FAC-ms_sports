@@ -15,10 +15,9 @@ import { runWithRequestToken } from './request-token.context';
  */
 @Injectable()
 export class RequestTokenInterceptor implements NestInterceptor {
-  intercept(
-    context: ExecutionContext,
-    next: CallHandler,
-  ): Observable<unknown> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    if (context.getType() !== 'http') return next.handle();
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = extractBearerToken(request?.headers?.authorization);
     if (!token) {
