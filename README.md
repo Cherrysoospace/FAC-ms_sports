@@ -57,6 +57,31 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Rutas de pago de boletos (ePayco)
+
+Prefijo global de la API: `/gestion-deportiva`.
+
+| Método | Ruta completa | Acceso / Rol | Contrato y comportamiento |
+|---|---|---|---|
+| `POST` | `/gestion-deportiva/me/tickets` | `Aficionado` (JWT) | Body `{ matchId, locationId, fanPaymentMethodId, price }` (`fanPaymentMethodId` obligatorio y perteneciente a un método activo propio). Crea el boleto en `paymentStatus: PENDING` reservando aforo con bloqueo pesimista y devuelve `epaycoCheckout`. |
+| `POST` | `/gestion-deportiva/tickets/epayco/confirmation` | `@Public()` (webhook ePayco) | Recibe notificación `x-www-form-urlencoded` o JSON de ePayco, valida firma SHA-256 `x_signature` e idempotencia y actualiza `paymentStatus` a `APPROVED` o `REJECTED`. |
+
+Las variables de configuración de la pasarela (`EPAYCO_PUBLIC_KEY`, `EPAYCO_PRIVATE_KEY`, `EPAYCO_P_CUST_ID`, `EPAYCO_P_KEY`, `EPAYCO_TEST`, `EPAYCO_CONFIRMATION_URL`, `EPAYCO_RESPONSE_URL`) están documentadas en `.env.example`.
+
+## Ejecución con Docker
+
+Construir la imagen multi-stage desde la raíz de `FAC-ms_sports`:
+
+```bash
+docker build -t ms-sports .
+docker run --env-file .env -p 3001:3001 ms-sports
+```
+
+Notas operativas para contenedorización:
+- Dentro del contenedor, `DB_HOST` y `MS_SECURITY` deben apuntar al nombre del servicio o contenedor en la red Docker (no a `localhost`).
+- `EPAYCO_CONFIRMATION_URL` debe ser una URL pública/túnel alcanzable desde los servidores de ePayco para recibir la confirmación del pago.
+- Las migraciones (`npm run migration:run`) se ejecutan desde el host usando `typeorm.config.ts`; el `docker-compose.yml` integrador es gestionado por Alejandra.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

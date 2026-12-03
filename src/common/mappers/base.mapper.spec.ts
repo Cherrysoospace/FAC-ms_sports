@@ -2,6 +2,7 @@ import { BaseMapper } from './base.mapper';
 import {
   BET_SETTLEMENT_PORT,
   MATCH_AUDIENCE_PORT,
+  PAYMENT_GATEWAY_PORT,
   PAYMENT_METHOD_VALIDATORS,
   TICKET_CAPACITY_PORT,
 } from '../contracts';
@@ -57,18 +58,19 @@ describe('BaseMapper', () => {
 });
 
 describe('DIP contract tokens', () => {
-  it('define los 4 tokens como Symbol únicos e independientes', () => {
+  it('define los 5 tokens como Symbol únicos e independientes', () => {
     const tokens = [
       PAYMENT_METHOD_VALIDATORS,
       BET_SETTLEMENT_PORT,
       MATCH_AUDIENCE_PORT,
       TICKET_CAPACITY_PORT,
+      PAYMENT_GATEWAY_PORT,
     ];
 
     for (const token of tokens) {
       expect(typeof token).toBe('symbol');
     }
-    expect(new Set(tokens).size).toBe(4);
+    expect(new Set(tokens).size).toBe(5);
   });
 });
 

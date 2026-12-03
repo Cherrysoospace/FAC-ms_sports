@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { PaymentCheckoutPayload } from '../../common/contracts';
 import { BaseMapper } from '../../common/mappers/base.mapper';
 import { Fan } from '../../fans/entities/fan.entity';
 import { Location } from '../../locations/entities/location.entity';
 import { Match } from '../../matches/entities/match.entity';
-import { Ticket } from '../entities/ticket.entity';
+import { FanPaymentMethod } from '../../payment-methods/entities/fan-payment-method.entity';
 import {
   LocationAvailabilityDto,
   MatchTicketAvailabilityResponseDto,
@@ -12,8 +13,12 @@ import {
   TicketFanSummaryDto,
   TicketLocationSummaryDto,
   TicketMatchSummaryDto,
+  TicketPaymentMethodSummaryDto,
+  TicketPurchaseResponseDto,
   TicketResponseDto,
 } from '../dto/ticket-response.dto';
+import { Ticket } from '../entities/ticket.entity';
+import { TicketPaymentStatus } from '../enums/ticket-payment-status.enum';
 
 @Injectable()
 export class TicketMapper extends BaseMapper<Ticket, TicketResponseDto> {
@@ -22,10 +27,29 @@ export class TicketMapper extends BaseMapper<Ticket, TicketResponseDto> {
     dto.id = entity.id;
     dto.code = entity.code;
     dto.price = Number(entity.price);
+    dto.paymentStatus = entity.paymentStatus;
+    dto.epaycoRef = entity.epaycoRef ?? null;
+    dto.epaycoTransactionId = entity.epaycoTransactionId ?? null;
+    dto.paidAt = entity.paidAt ?? null;
     dto.purchasedAt = entity.purchasedAt;
     dto.match = this.toMatchSummaryDto(entity.match);
     dto.location = this.toLocationSummaryDto(entity.location);
     dto.fan = this.toFanSummaryDto(entity.fan);
+    dto.paymentMethod = entity.fanPaymentMethod
+      ? this.toPaymentMethodSummaryDto(entity.fanPaymentMethod)
+      : null;
+    return dto;
+  }
+
+  toPurchaseDto(
+    entity: Ticket,
+    epaycoCheckout: PaymentCheckoutPayload,
+  ): TicketPurchaseResponseDto {
+    const dto = Object.assign(
+      new TicketPurchaseResponseDto(),
+      this.toDto(entity),
+    );
+    dto.epaycoCheckout = epaycoCheckout;
     return dto;
   }
 
@@ -35,13 +59,19 @@ export class TicketMapper extends BaseMapper<Ticket, TicketResponseDto> {
     location: Location,
     code: string,
     price?: number,
+    fanPaymentMethod: FanPaymentMethod | null = null,
   ): Ticket {
     const entity = new Ticket();
     entity.match = match;
     entity.fan = fan;
     entity.location = location;
+    entity.fanPaymentMethod = fanPaymentMethod;
     entity.code = code;
     entity.price = (price ?? 0).toFixed(2);
+    entity.paymentStatus = TicketPaymentStatus.PENDING;
+    entity.epaycoRef = null;
+    entity.epaycoTransactionId = null;
+    entity.paidAt = null;
     return entity;
   }
 
@@ -111,5 +141,17 @@ export class TicketMapper extends BaseMapper<Ticket, TicketResponseDto> {
     dto.email = fan.email;
     return dto;
   }
-}
 
+  private toPaymentMethodSummaryDto(
+    fpm: FanPaymentMethod,
+  ): TicketPaymentMethodSummaryDto {
+    const dto = new TicketPaymentMethodSummaryDto();
+    dto.id = fpm.id;
+    dto.alias = fpm.alias;
+    dto.reference = fpm.reference;
+    dto.paymentMethodId = fpm.paymentMethod.id;
+    dto.paymentMethodName = fpm.paymentMethod.name;
+    dto.paymentMethodType = fpm.paymentMethod.type;
+    return dto;
+  }
+}

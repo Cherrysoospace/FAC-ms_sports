@@ -106,6 +106,7 @@ describe('Métodos de pago (PaymentMethodsService y FanPaymentMethodsService)', 
       findOneWithRelations: jest.fn(),
       findDuplicate: jest.fn(async () => null as FanPaymentMethod | null),
       countBets: jest.fn(async () => 0),
+      countTickets: jest.fn(async () => 0),
     };
     const fansService = {
       getFanBySecurityUserOrFail: jest.fn(async () => makeFan(1)),
@@ -207,6 +208,43 @@ describe('Métodos de pago (PaymentMethodsService y FanPaymentMethodsService)', 
 
       await expect(service.removeMine(user, 12)).rejects.toThrow('2 apuestas');
       expect(fpmRepo.remove).not.toHaveBeenCalled();
+    });
+
+    it('bloquea con 409 eliminar un método propio asociado a boletos', async () => {
+      fpmCustomRepo.findOneWithRelations.mockResolvedValueOnce(makeFanMethod());
+      fpmCustomRepo.countTickets.mockResolvedValueOnce(1);
+
+      await expect(service.removeMine(user, 12)).rejects.toThrow('1 boleto');
+      expect(fpmRepo.remove).not.toHaveBeenCalled();
+    });
+
+    it('permite desactivar con active=false una tarjeta vencida, pero rechaza reactivarla', async () => {
+      const expiredCard = makeFanMethod({
+        active: true,
+        details: {
+          cardHolder: 'Laura Martínez',
+          brand: 'VISA',
+          expirationMonth: 1,
+          expirationYear: new Date().getFullYear() - 1,
+        },
+      });
+      const deactivated = makeFanMethod({
+        active: false,
+        details: expiredCard.details,
+      });
+
+      fpmCustomRepo.findOneWithRelations
+        .mockResolvedValueOnce(expiredCard)
+        .mockResolvedValueOnce(deactivated);
+
+      const result = await service.updateMine(user, 12, { active: false });
+      expect(result.active).toBe(false);
+      expect(fpmRepo.save).toHaveBeenCalledTimes(1);
+
+      fpmCustomRepo.findOneWithRelations.mockResolvedValueOnce(deactivated);
+      await expect(
+        service.updateMine(user, 12, { active: true }),
+      ).rejects.toThrow('año de vencimiento');
     });
   });
 });

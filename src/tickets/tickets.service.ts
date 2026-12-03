@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import {
+  PAYMENT_GATEWAY_PORT,
+  type IPaymentGateway,
+} from '../common/contracts';
 import {
   ApplicationException,
   ErrorCase,
@@ -13,22 +17,31 @@ import { LocationsService } from '../locations/locations.service';
 import { LocationsRepository } from '../locations/repositories/locations.repository';
 import { Match } from '../matches/entities/match.entity';
 import { MatchesService } from '../matches/matches.service';
+import { FanPaymentMethod } from '../payment-methods/entities/fan-payment-method.entity';
+import { FanPaymentMethodsService } from '../payment-methods/fan-payment-methods.service';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import { TournamentStatusPolicy } from '../tournaments/policies/tournament-status.policy';
 import { CreateTicketDto } from './dto/create-ticket.dto';
+import { EpaycoConfirmationResponseDto } from './dto/epayco-confirmation-response.dto';
 import { MyTicketQueryDto } from './dto/my-ticket-query.dto';
 import { PurchaseTicketDto } from './dto/purchase-ticket.dto';
 import { TicketAvailabilityQueryDto } from './dto/ticket-availability-query.dto';
 import { MatchTicketAvailabilityResponseDto } from './dto/ticket-availability-response.dto';
 import { TicketQueryDto } from './dto/ticket-query.dto';
-import { TicketResponseDto } from './dto/ticket-response.dto';
+import {
+  TicketPurchaseResponseDto,
+  TicketResponseDto,
+} from './dto/ticket-response.dto';
 import { Ticket } from './entities/ticket.entity';
+import { TicketPaymentStatus } from './enums/ticket-payment-status.enum';
 import { TicketMapper } from './mappers/ticket.mapper';
 import { TicketRulesPolicy } from './policies/ticket-rules.policy';
 import { TicketsRepository } from './repositories/tickets.repository';
 
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(TicketsService.name);
+
   constructor(
     @InjectRepository(Ticket)
     private readonly ticketRepository: Repository<Ticket>,
@@ -38,8 +51,11 @@ export class TicketsService {
     private readonly locationsService: LocationsService,
     private readonly locationsRepository: LocationsRepository,
     private readonly fansService: FansService,
+    private readonly fanPaymentMethodsService: FanPaymentMethodsService,
+    @Inject(PAYMENT_GATEWAY_PORT)
+    private readonly paymentGateway: IPaymentGateway,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   async getAvailability(
     query: TicketAvailabilityQueryDto,
@@ -68,7 +84,22 @@ export class TicketsService {
 
   async create(dto: CreateTicketDto): Promise<TicketResponseDto> {
     const fan = await this.fansService.getActiveFanOrFail(dto.fanId);
-    return this.issueTicket(fan, dto.matchId, dto.locationId, dto.price);
+    const fanPaymentMethod =
+      dto.fanPaymentMethodId !== undefined
+        ? await this.fanPaymentMethodsService.getOwnedActiveMethodOrFail(
+            fan.id,
+            dto.fanPaymentMethodId,
+          )
+        : null;
+
+    const ticket = await this.issueTicket(
+      fan,
+      dto.matchId,
+      dto.locationId,
+      dto.price,
+      fanPaymentMethod,
+    );
+    return this.ticketMapper.toDto(ticket);
   }
 
   async remove(id: number): Promise<{ message: string }> {
@@ -87,6 +118,7 @@ export class TicketsService {
       matchId: query.matchId,
       locationId: query.locationId,
       tournamentId: query.tournamentId,
+      paymentStatus: query.paymentStatus,
       fanId: fan.id,
     });
     return this.ticketMapper.toDtoList(tickets);
@@ -105,11 +137,103 @@ export class TicketsService {
   async purchaseMine(
     user: AuthenticatedUser,
     dto: PurchaseTicketDto,
-  ): Promise<TicketResponseDto> {
+  ): Promise<TicketPurchaseResponseDto> {
     const fan = await this.fansService.getActiveFanBySecurityUserOrFail(
       user.id,
     );
-    return this.issueTicket(fan, dto.matchId, dto.locationId, dto.price);
+    const fanPaymentMethod =
+      await this.fanPaymentMethodsService.getOwnedActiveMethodOrFail(
+        fan.id,
+        dto.fanPaymentMethodId,
+      );
+
+    const ticket = await this.issueTicket(
+      fan,
+      dto.matchId,
+      dto.locationId,
+      dto.price,
+      fanPaymentMethod,
+    );
+
+    const epaycoCheckout = this.paymentGateway.buildCheckoutPayload({
+      invoice: ticket.code,
+      amount: Number(ticket.price),
+      name: `Boleto ${ticket.match.homeTeam.name} vs ${ticket.match.awayTeam.name}`,
+      description: `Localidad ${ticket.location.name} - Partido #${ticket.match.id}`,
+      ticketId: ticket.id,
+      fanPaymentMethodId: ticket.fanPaymentMethod?.id ?? null,
+      paymentMethodType:
+        ticket.fanPaymentMethod?.paymentMethod?.type ?? null,
+      customer: {
+        name: fan.fullName,
+        email: fan.email,
+        documentNumber: fan.documentNumber,
+        phone: fan.phone ?? null,
+      },
+    });
+
+    return this.ticketMapper.toPurchaseDto(ticket, epaycoCheckout);
+  }
+
+  async handleEpaycoConfirmation(
+    rawPayload: Record<string, unknown>,
+  ): Promise<EpaycoConfirmationResponseDto> {
+    const confirmation =
+      this.paymentGateway.parseAndVerifyConfirmation(rawPayload);
+
+    return this.dataSource.transaction(async (manager) => {
+      const lockedTicket = await this.ticketsRepository.findByCodeForUpdate(
+        confirmation.invoice,
+        manager,
+      );
+      if (!lockedTicket) {
+        throw new ResourceNotFoundException(
+          `Boleto con código ${confirmation.invoice} no existe`,
+        );
+      }
+
+      if (Math.abs(Number(lockedTicket.price) - confirmation.amount) > 0.01) {
+        throw new ApplicationException(
+          ErrorCase.INVALID_OPERATION,
+          'El monto confirmado por ePayco no coincide con el precio del boleto',
+        );
+      }
+
+      if (lockedTicket.paymentStatus !== TicketPaymentStatus.PENDING) {
+        if (lockedTicket.paymentStatus !== confirmation.status) {
+          this.logger.warn(
+            `Confirmación tardía ignorada para boleto ${lockedTicket.code}: estado actual ${lockedTicket.paymentStatus}, recibido ${confirmation.status}`,
+          );
+        }
+        return this.toConfirmationResponse(lockedTicket, true);
+      }
+
+      if (confirmation.status === TicketPaymentStatus.PENDING) {
+        const unchanged =
+          lockedTicket.epaycoRef === confirmation.gatewayRef &&
+          lockedTicket.epaycoTransactionId === confirmation.transactionId;
+        if (unchanged) {
+          return this.toConfirmationResponse(lockedTicket, true);
+        }
+
+        lockedTicket.epaycoRef = confirmation.gatewayRef;
+        lockedTicket.epaycoTransactionId = confirmation.transactionId;
+        lockedTicket.paidAt = null;
+        const saved = await manager.save(Ticket, lockedTicket);
+        return this.toConfirmationResponse(saved, false);
+      }
+
+      lockedTicket.paymentStatus = confirmation.status;
+      lockedTicket.epaycoRef = confirmation.gatewayRef;
+      lockedTicket.epaycoTransactionId = confirmation.transactionId;
+      lockedTicket.paidAt =
+        confirmation.status === TicketPaymentStatus.APPROVED
+          ? (confirmation.paidAt ?? new Date())
+          : null;
+
+      const saved = await manager.save(Ticket, lockedTicket);
+      return this.toConfirmationResponse(saved, false);
+    });
   }
 
   async removeMine(
@@ -130,8 +254,9 @@ export class TicketsService {
     fan: Fan,
     matchId: number,
     locationId: number,
-    price?: number,
-  ): Promise<TicketResponseDto> {
+    price: number | undefined,
+    fanPaymentMethod: FanPaymentMethod | null,
+  ): Promise<Ticket> {
     const match = await this.matchesService.getMatchOrFail(matchId);
     if (TournamentStatusPolicy.isClosed(match.phase.tournament.status)) {
       throw new ApplicationException(
@@ -177,7 +302,10 @@ export class TicketsService {
         fan.id,
         manager,
       );
-      if (existing) {
+      if (
+        existing &&
+        existing.paymentStatus !== TicketPaymentStatus.REJECTED
+      ) {
         throw new ApplicationException(
           ErrorCase.ALREADY_EXISTS,
           'El aficionado ya tiene un boleto registrado para este partido',
@@ -195,18 +323,51 @@ export class TicketsService {
         lockedLocation.name,
       );
 
+      const nextCode = TicketRulesPolicy.generateCode(matchId, locationId);
+      if (existing) {
+        // Reintento de pago tras rechazo previo: preserva UQ_tickets_match_fan y reinicia estado.
+        existing.code = nextCode;
+        existing.location = lockedLocation;
+        existing.fanPaymentMethod = fanPaymentMethod;
+        existing.price = (price ?? 0).toFixed(2);
+        existing.paymentStatus = TicketPaymentStatus.PENDING;
+        existing.epaycoRef = null;
+        existing.epaycoTransactionId = null;
+        existing.paidAt = null;
+        existing.purchasedAt = new Date();
+        const updated = await manager.save(Ticket, existing);
+        return updated.id;
+      }
+
       const entity = this.ticketMapper.toEntity(
         currentMatch,
         fan,
         lockedLocation,
-        TicketRulesPolicy.generateCode(matchId, locationId),
+        nextCode,
         price,
+        fanPaymentMethod,
       );
       const saved = await manager.save(Ticket, entity);
       return saved.id;
     });
 
-    return this.findOne(savedId);
+    return this.getTicketOrFail(savedId);
+  }
+
+  private toConfirmationResponse(
+    ticket: Ticket,
+    idempotent: boolean,
+  ): EpaycoConfirmationResponseDto {
+    const dto = new EpaycoConfirmationResponseDto();
+    dto.received = true;
+    dto.idempotent = idempotent;
+    dto.ticketId = ticket.id;
+    dto.code = ticket.code;
+    dto.paymentStatus = ticket.paymentStatus;
+    dto.epaycoRef = ticket.epaycoRef ?? null;
+    dto.epaycoTransactionId = ticket.epaycoTransactionId ?? null;
+    dto.paidAt = ticket.paidAt ?? null;
+    return dto;
   }
 
   private async getTicketOrFail(id: number): Promise<Ticket> {

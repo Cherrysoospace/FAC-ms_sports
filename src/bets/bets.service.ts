@@ -134,6 +134,12 @@ export class BetsService {
     );
     const bet = await this.getBetOrFail(id);
     this.assertOwnership(bet, fan.id);
+    if (TournamentStatusPolicy.isClosed(bet.match.phase.tournament.status)) {
+      throw new ApplicationException(
+        ErrorCase.INVALID_OPERATION,
+        `El torneo ${bet.match.phase.tournament.name} ya terminó o fue cancelado: no se puede modificar la apuesta`,
+      );
+    }
     BetRulesPolicy.assertModifiable(
       bet.status,
       bet.match.status,

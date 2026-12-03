@@ -85,32 +85,53 @@ describe('RequestTokenInterceptor', () => {
     expect(tokenInsideAsync).toBeNull();
   });
 
-  it('mantiene el Bearer token a través de await en el pipeline HTTP real de NestJS/Express', async () => {
-    const moduleRef = await Test.createTestingModule({
-      controllers: [TokenEchoController],
-      providers: [
-        TokenEchoService,
-        { provide: APP_INTERCEPTOR, useClass: RequestTokenInterceptor },
-      ],
-    }).compile();
+  describe('pipeline HTTP real de NestJS/Express', () => {
+    let app: INestApplication<App> | undefined;
 
-    const app: INestApplication<App> = moduleRef.createNestApplication();
-    await app.init();
+    beforeAll(async () => {
+      const moduleRef = await Test.createTestingModule({
+        controllers: [TokenEchoController],
+        providers: [
+          TokenEchoService,
+          { provide: APP_INTERCEPTOR, useClass: RequestTokenInterceptor },
+        ],
+      }).compile();
 
-    try {
-      await request(app.getHttpServer())
+      app = moduleRef.createNestApplication({ logger: false });
+      await app.listen(0, '127.0.0.1');
+    }, 30_000);
+
+    afterAll(async () => {
+      await app?.close();
+    }, 30_000);
+
+    it('mantiene el Bearer token a través de await y lo aísla entre peticiones', async () => {
+      const server = app!.getHttpServer();
+
+      await request(server)
         .get('/test-token')
         .set('Authorization', 'Bearer jwt-e2e')
         .expect(200)
         .expect({ token: 'jwt-e2e' });
 
-      await request(app.getHttpServer())
+      await request(server)
         .get('/test-token')
         .expect(200)
         .expect({ token: null });
-    } finally {
-      await app.close();
-    }
-    // Levanta una app Nest real: con todas las suites en paralelo supera los 5 s por defecto.
-  }, 30_000);
+
+      const [resA, resB] = await Promise.all([
+        request(server)
+          .get('/test-token')
+          .set('Authorization', 'Bearer jwt-a')
+          .expect(200),
+        request(server)
+          .get('/test-token')
+          .set('Authorization', 'Bearer jwt-b')
+          .expect(200),
+      ]);
+
+      expect(resA.body).toEqual({ token: 'jwt-a' });
+      expect(resB.body).toEqual({ token: 'jwt-b' });
+    }, 15_000);
+  });
 });

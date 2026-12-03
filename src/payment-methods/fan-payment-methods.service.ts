@@ -12,7 +12,7 @@ import {
   ErrorCase,
   ResourceNotFoundException,
 } from '../common/exceptions';
-import { formatCount } from '../common/text/spanish-list';
+import { joinList, plural } from '../common/text/spanish-list';
 import { FansService } from '../fans/fans.service';
 import type { AuthenticatedUser } from '../security/authenticated-user';
 import { FanPaymentMethod } from './entities/fan-payment-method.entity';
@@ -101,13 +101,20 @@ export class FanPaymentMethodsService {
     const nextReference = dto.reference ?? record.reference;
     const nextAlias = dto.alias ?? record.alias;
     const nextDetails = dto.details ?? record.details;
+    const nextActive = dto.active ?? record.active;
+    const touchesPaymentData =
+      dto.reference !== undefined || dto.details !== undefined;
 
-    this.validateByStrategy({
-      type: record.paymentMethod.type,
-      reference: nextReference,
-      label: nextAlias,
-      details: nextDetails,
-    });
+    // Permite desactivar un método vencido (active: false) sin bloquear el borrado lógico,
+    // pero exige vigencia al modificar datos o mantenerlo/reactivarlo activo.
+    if (nextActive || touchesPaymentData) {
+      this.validateByStrategy({
+        type: record.paymentMethod.type,
+        reference: nextReference,
+        label: nextAlias,
+        details: nextDetails,
+      });
+    }
 
     if (
       dto.reference !== undefined &&
@@ -139,11 +146,18 @@ export class FanPaymentMethodsService {
     const record = await this.getFanPaymentMethodOrFail(id);
     this.assertOwnership(record, fan.id);
 
-    const bets = await this.fanPaymentMethodsRepository.countBets(id);
-    if (bets > 0) {
+    const [bets, tickets] = await Promise.all([
+      this.fanPaymentMethodsRepository.countBets(id),
+      this.fanPaymentMethodsRepository.countTickets(id),
+    ]);
+    const associations = [
+      plural(bets, 'apuesta', 'apuestas'),
+      plural(tickets, 'boleto', 'boletos'),
+    ].filter((item): item is string => item !== null);
+    if (associations.length > 0) {
       throw new BusinessRuleException(
         `No se puede eliminar el método de pago '${record.alias}' porque tiene ` +
-          `${formatCount(bets, 'apuesta', 'apuestas')} asociadas. ` +
+          `${joinList(associations)} asociados. ` +
           'Desactívelo con PATCH { "active": false }',
       );
     }
