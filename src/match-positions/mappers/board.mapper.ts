@@ -5,6 +5,7 @@ import {
   BoardPlayerDto,
   BoardPointDto,
   BoardResponseDto,
+  BoardSportDto,
   BoardTeamDto,
 } from '../dto/board-response.dto';
 
@@ -46,8 +47,12 @@ export class BoardMapper {
       location: toPoint(byPlayer.get(contract.player.id)),
     }));
 
+    const { sport } = match.phase.tournament;
+    const boardSport: BoardSportDto = { id: sport.id, name: sport.name };
+
     const dto = new BoardResponseDto();
     dto.matchId = match.id;
+    dto.sport = boardSport;
     dto.status = match.status;
     dto.homeTeam = home;
     dto.awayTeam = away;

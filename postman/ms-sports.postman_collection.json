@@ -5007,7 +5007,8 @@
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "const board = pm.response.json();",
                   "pm.test('Pelota del partido con posición', () => pm.expect(board.ball.location.x).to.eql(36));",
-                  "pm.test('El jugador aparece con su posición', () => pm.expect(board.players.find((p) => p.id === Number(pm.collectionVariables.get('playerId'))).location.x).to.eql(35.5));"
+                  "pm.test('El jugador aparece con su posición', () => pm.expect(board.players.find((p) => p.id === Number(pm.collectionVariables.get('playerId'))).location.x).to.eql(35.5));",
+                  "pm.test('La pizarra indica el deporte del partido', () => pm.expect(board.sport).to.have.property('name'));"
                 ]
               }
             }

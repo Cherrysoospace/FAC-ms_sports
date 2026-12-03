@@ -14,6 +14,12 @@ export class BoardTeamDto {
   side!: 'HOME' | 'AWAY';
 }
 
+// Deporte del torneo del partido: el cliente elige el dibujo del espacio de juego
+export class BoardSportDto {
+  id!: number;
+  name!: string;
+}
+
 export class BoardPlayerDto {
   id!: number;
   fullName!: string;
@@ -29,6 +35,7 @@ export class BoardPlayerDto {
  */
 export class BoardResponseDto {
   matchId!: number;
+  sport!: BoardSportDto;
   status!: MatchStatus;
   homeTeam!: BoardTeamDto;
   awayTeam!: BoardTeamDto;

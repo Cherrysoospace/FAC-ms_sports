@@ -46,6 +46,8 @@ export class MatchesRepository {
       .createQueryBuilder('match')
       .innerJoinAndSelect('match.phase', 'phase')
       .innerJoinAndSelect('phase.tournament', 'tournament')
+      // El deporte del torneo lo usa la pizarra (HU-GC-09); es un ManyToOne, sin N+1
+      .innerJoinAndSelect('tournament.sport', 'sport')
       .innerJoinAndSelect('match.homeTeam', 'homeTeam')
       .innerJoinAndSelect('match.awayTeam', 'awayTeam')
       .innerJoinAndSelect('match.venue', 'venue')

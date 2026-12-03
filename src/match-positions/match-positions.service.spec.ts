@@ -13,6 +13,7 @@ describe('MatchPositionsService.record (emisión por socket)', () => {
     homeTeam: { id: 1, name: 'Local' },
     awayTeam: { id: 2, name: 'Visita' },
     ball: { id: 9 },
+    phase: { tournament: { sport: { id: 1, name: 'Fútbol' } } },
   };
   const board = { matchId: 5 } as unknown as BoardResponseDto;
   const dto = { matchId: 5, positions: [{ ball: true, x: 10, y: 20 }] };
