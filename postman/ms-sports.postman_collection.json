@@ -258,6 +258,22 @@
     {
       "key": "myPlayerId",
       "value": ""
+    },
+    {
+      "key": "chatPeerEmail",
+      "value": "hincha.chat.postman@uc.edu.co"
+    },
+    {
+      "key": "chatPeerPassword",
+      "value": "HinchaChat123!"
+    },
+    {
+      "key": "chatPeerToken",
+      "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
     }
   ],
   "item": [
@@ -9152,6 +9168,840 @@
               "path": [
                 "me",
                 "player"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 · Chat (HU-GH-01)",
+      "description": "Chat entre usuarios (HU-GH-01, fuera del diagrama de clases). El aficionado de la colección (fanToken) conversa con un segundo hincha que se registra solo (chatPeerEmail).\n\nProbar el socket en Postman (New → Socket.IO):\n- URL: http://localhost:3001/chat (namespace /chat; SIN el prefijo /gestion-deportiva).\n- Settings → Handshake: auth = { \"token\": \"<accessToken>\" } (o el encabezado Authorization: Bearer <token>).\n- Escuchar (Events): message_received, messages_read, presence_changed y auth_error.\n- Emitir send_message con { \"conversationId\": <id>, \"content\": \"Hola\" } y marcar Acknowledgement: responde { ok: true, data: <mensaje>, recipientOnline } o { ok: false, message }.\n- Emitir mark_read con { \"conversationId\": <id> } y get_presence con { \"userIds\": [<id>] }.\nAbrir dos pestañas Socket.IO con los tokens de los dos usuarios para ver llegar los mensajes, el ✓✓ y el cambio de \"En línea\". También: node scripts/chat-smoke.mjs.",
+      "item": [
+        {
+          "name": "Registrar segundo usuario del chat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado o ya existía', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{securityUrl}}/api/auth/register",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hincha Chat Postman\",\n  \"email\": \"{{chatPeerEmail}}\",\n  \"password\": \"{{chatPeerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login segundo usuario del chat",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('chatPeerToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{securityUrl}}/api/auth/login",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{chatPeerEmail}}\",\n  \"password\": \"{{chatPeerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Segundo usuario elige perfil de hincha (rol AFICIONADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol asignado o ya lo tenía', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "// El rol nuevo entra en el token: se vuelve a iniciar sesión en la siguiente petición"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{chatPeerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{securityUrl}}/api/profile/me/roles",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "profile",
+                "me",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"AFICIONADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login segundo usuario (token con el rol AFICIONADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('chatPeerToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{securityUrl}}/api/auth/login",
+              "host": [
+                "{{securityUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{chatPeerEmail}}\",\n  \"password\": \"{{chatPeerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Segundo usuario registra su perfil de hincha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado o ya existía', () => pm.expect([201, 409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{chatPeerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/fan",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "fan"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Hincha Chat Postman\",\n  \"documentNumber\": \"30{{runId}}\",\n  \"email\": \"{{chatPeerEmail}}\",\n  \"phone\": \"3005556677\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Vista previa del destinatario (nombre y tipo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Trae nombre y tipo', () => { pm.expect(body.fullName).to.be.a('string'); pm.expect(body.typeLabel).to.eql('Hincha'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/recipient?email={{chatPeerEmail}}",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "recipient"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "{{chatPeerEmail}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[404] Vista previa: correo que no es de un hincha ni de un jugador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Mensaje claro', () => pm.expect(pm.response.json().message).to.include('no pertenece a un hincha ni a un jugador'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/recipient?email=nadie.{{runId}}@uc.edu.co",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "recipient"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "nadie.{{runId}}@uc.edu.co"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Iniciar conversación con el correo del destinatario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('conversationId', body.id);",
+                  "pm.test('Otro participante con su tipo', () => pm.expect(body.participant.email).to.eql(pm.collectionVariables.get('chatPeerEmail')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"{{chatPeerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Continuar la conversación existente (no crea otra)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Misma conversación', () => pm.expect(body.id).to.eql(Number(pm.collectionVariables.get('conversationId'))));",
+                  "pm.test('No es nueva', () => pm.expect(body.created).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"{{chatPeerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[404] Iniciar conversación con un correo no registrado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"nadie.{{runId}}@uc.edu.co\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[400] Iniciar conversación consigo mismo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"{{fanEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enviar mensaje (respaldo HTTP del socket)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Remitente, contenido, fecha y hora', () => { pm.expect(body.message.senderUserId).to.be.a('number'); pm.expect(body.message.content).to.eql('Hola desde Postman'); pm.expect(body.message.sentAt).to.be.a('string'); });",
+                  "pm.test('Informa si el destinatario está conectado', () => pm.expect(body.recipientOnline).to.be.a('boolean'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/{{conversationId}}/messages",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"  Hola desde Postman  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[400] Mensaje vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Mensaje del criterio 13', () => pm.expect(pm.response.json().message).to.eql('No se puede enviar un mensaje vacío'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{fanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/{{conversationId}}/messages",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar mis conversaciones (destinatario, con no leídos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const mine = pm.response.json().find((c) => c.id === Number(pm.collectionVariables.get('conversationId')));",
+                  "pm.test('Aparece con su último mensaje', () => pm.expect(mine.lastMessage.content).to.eql('Hola desde Postman'));",
+                  "pm.test('Tiene no leídos', () => pm.expect(mine.unreadCount).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{chatPeerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Historial de mensajes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Conserva el historial', () => pm.expect(pm.response.json().length).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{chatPeerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/{{conversationId}}/messages",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "{{conversationId}}",
+                "messages"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Marcar como leídos (respaldo HTTP del socket)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve la hora de lectura', () => pm.expect(pm.response.json().readAt).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{chatPeerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations/{{conversationId}}/read",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations",
+                "{{conversationId}}",
+                "read"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[409] Usuario sin perfil de hincha ni de jugador (administrador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Pide completar el perfil', () => pm.expect(pm.response.json().message).to.eql('Para usar el chat debes completar tu perfil de hincha o de jugador'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{sportsUrl}}/me/conversations",
+              "host": [
+                "{{sportsUrl}}"
+              ],
+              "path": [
+                "me",
+                "conversations"
               ]
             }
           }

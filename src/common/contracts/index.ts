@@ -4,3 +4,5 @@ export * from './match-audience.port';
 export * from './ticket-capacity.port';
 export * from './payment-gateway.port';
 
+export * from './chat-participant-lookup.port';
+export * from './chat-events.port';

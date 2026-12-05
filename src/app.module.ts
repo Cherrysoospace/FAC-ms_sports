@@ -28,6 +28,8 @@ import { FansModule } from './fans/fans.module';
 import { PaymentMethodsModule } from './payment-methods/payment-methods.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { BetsModule } from './bets/bets.module';
+import { ChatModule } from './chat/chat.module';
+import { ChatGatewayModule } from './gateways/chat/chat-gateway.module';
 
 @Module({
   imports: [
@@ -70,6 +72,9 @@ import { BetsModule } from './bets/bets.module';
     PaymentMethodsModule,
     TicketsModule,
     BetsModule,
+    // Chat entre usuarios (HU-GH-01, fuera del diagrama) y su socket /chat
+    ChatModule,
+    ChatGatewayModule,
     // Guard global: todas las rutas pasan por ms_security salvo las @Public()
     SecurityModule,
   ],
