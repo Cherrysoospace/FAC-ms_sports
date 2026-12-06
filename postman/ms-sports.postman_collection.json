@@ -9435,7 +9435,8 @@
                 "exec": [
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
-                  "pm.test('Trae nombre y tipo', () => { pm.expect(body.fullName).to.be.a('string'); pm.expect(body.typeLabel).to.eql('Hincha'); });"
+                  "pm.test('Trae nombre y tipo', () => { pm.expect(body.fullName).to.be.a('string'); pm.expect(body.typeLabel).to.eql('Hincha'); });",
+                  "pm.test('Trae la foto de perfil (texto o null)', () => pm.expect(body).to.have.property('photoUrl'));"
                 ]
               }
             }
@@ -9855,7 +9856,8 @@
                   "pm.test('Responde 200', () => pm.response.to.have.status(200));",
                   "const mine = pm.response.json().find((c) => c.id === Number(pm.collectionVariables.get('conversationId')));",
                   "pm.test('Aparece con su último mensaje', () => pm.expect(mine.lastMessage.content).to.eql('Hola desde Postman'));",
-                  "pm.test('Tiene no leídos', () => pm.expect(mine.unreadCount).to.be.at.least(1));"
+                  "pm.test('Tiene no leídos', () => pm.expect(mine.unreadCount).to.be.at.least(1));",
+                  "pm.test('El participante trae photoUrl (null muestra iniciales)', () => pm.expect(mine.participant).to.have.property('photoUrl'));"
                 ]
               }
             }

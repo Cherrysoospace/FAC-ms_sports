@@ -71,6 +71,8 @@ export class ChatParticipantsRepository implements IChatParticipantLookupPort {
         email: fan?.email ?? player?.email ?? null,
         type,
         active: !!fan?.active || !!player?.active,
+        // La foto vive en ms_security: la completa ParticipantPhotoDecorator
+        photoUrl: null,
       });
     }
     return result;

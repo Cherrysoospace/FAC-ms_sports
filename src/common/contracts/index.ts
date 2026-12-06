@@ -6,3 +6,4 @@ export * from './payment-gateway.port';
 
 export * from './chat-participant-lookup.port';
 export * from './chat-events.port';
+export * from './profile-photo-lookup.port';

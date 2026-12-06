@@ -16,6 +16,7 @@ const participant = (
   email: 'dairo@correo.com',
   type: ChatParticipantType.FAN_AND_PLAYER,
   active: true,
+  photoUrl: null,
   ...overrides,
 });
 

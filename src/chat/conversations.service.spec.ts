@@ -21,6 +21,7 @@ const participant = (
   email: `u${userId}@correo.com`,
   type: ChatParticipantType.FAN,
   active: true,
+  photoUrl: null,
   ...overrides,
 });
 
@@ -53,7 +54,13 @@ describe('ConversationsService', () => {
   beforeEach(() => {
     known = new Map([
       [ME.id, participant(ME.id)],
-      [20, participant(20, { type: ChatParticipantType.PLAYER })],
+      [
+        20,
+        participant(20, {
+          type: ChatParticipantType.PLAYER,
+          photoUrl: '/api/profile/photos/veinte.png',
+        }),
+      ],
       [5, participant(5, { fullName: 'Andrés Pérez' })],
     ]);
     repository = {
@@ -154,6 +161,7 @@ describe('ConversationsService', () => {
       userId: 20,
       fullName: 'Usuario 20',
       typeLabel: 'Jugador',
+      photoUrl: '/api/profile/photos/veinte.png',
       conversationId: 7,
     });
   });
@@ -182,13 +190,15 @@ describe('ConversationsService', () => {
       expect(result[0]).toMatchObject({
         id: 1,
         unreadCount: 3,
-        participant: { userId: 20 },
+        participant: { userId: 20, photoUrl: '/api/profile/photos/veinte.png' },
         lastMessage: { content: 'Hola', sentAt: '2026-12-05T12:00:00.000Z' },
       });
       expect(result[1]).toMatchObject({
         id: 2,
         unreadCount: 0,
         lastMessage: null,
+        // Sin foto la vista muestra las iniciales
+        participant: { userId: 5, photoUrl: null },
       });
       expect(repository.countUnreadByConversation).toHaveBeenCalledWith(
         10,

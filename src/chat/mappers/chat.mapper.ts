@@ -47,6 +47,7 @@ export class ChatMapper extends BaseMapper<Message, MessageResponseDto> {
     dto.typeLabel = participant
       ? CHAT_PARTICIPANT_TYPE_LABELS[participant.type]
       : 'Sin perfil';
+    dto.photoUrl = participant?.photoUrl ?? null;
     return dto;
   }
 

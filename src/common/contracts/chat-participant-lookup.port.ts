@@ -32,6 +32,8 @@ export interface ChatParticipant {
   email: string | null;
   type: ChatParticipantType;
   active: boolean;
+  /** Foto de perfil de ms_security (relativa o absoluta); null si no tiene o no se pudo consultar. */
+  photoUrl: string | null;
 }
 
 export interface IChatParticipantLookupPort {

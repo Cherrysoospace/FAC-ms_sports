@@ -6,17 +6,21 @@ import { Player } from '../players/entities/player.entity';
 import { PersonDocumentsRepository } from './repositories/person-documents.repository';
 import { ChatParticipantsRepository } from './repositories/chat-participants.repository';
 import { PersonDocumentPolicy } from './person-document.policy';
+import { ParticipantPhotoDecorator } from './participant-photo.decorator';
+import { SecurityModule } from '../security/security.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Fan, Player])],
+  imports: [TypeOrmModule.forFeature([Fan, Player]), SecurityModule],
   providers: [
     PersonDocumentsRepository,
     PersonDocumentPolicy,
     ChatParticipantsRepository,
-    // Puerto del chat (HU-GH-01): hincha y jugador con el mismo trato
+    ParticipantPhotoDecorator,
+    // Puerto del chat (HU-GH-01): hincha y jugador con el mismo trato, con su
+    // foto de ms_security (el decorador envuelve al repositorio)
     {
       provide: CHAT_PARTICIPANT_LOOKUP_PORT,
-      useExisting: ChatParticipantsRepository,
+      useExisting: ParticipantPhotoDecorator,
     },
   ],
   exports: [PersonDocumentPolicy, CHAT_PARTICIPANT_LOOKUP_PORT],
