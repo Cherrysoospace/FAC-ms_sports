@@ -13,9 +13,14 @@ class ConfigError(Exception):
     """Falta o es inválida alguna variable de configuración."""
 
 
-def default_env_path() -> Path:
-    """.env de la raíz de ms-sports (dos niveles arriba de scripts/simulator)."""
-    return Path(__file__).resolve().parents[3] / ".env"
+def default_env_path(module_file: str = __file__) -> Optional[Path]:
+    """.env de la raíz de ms-sports cuando se ejecuta desde el repo.
+
+    En el contenedor Docker el script vive en /app y no existe esa carpeta:
+    allí la configuración llega solo por variables de entorno.
+    """
+    parents = Path(module_file).resolve().parents
+    return parents[3] / ".env" if len(parents) > 3 else None
 
 
 @dataclass(frozen=True)
@@ -50,5 +55,7 @@ class Settings:
 
 def load_settings() -> Settings:
     """Carga el .env de ms-sports (si existe) y devuelve la configuración."""
-    load_dotenv(default_env_path(), override=False)
+    env_path = default_env_path()
+    if env_path is not None:
+        load_dotenv(env_path, override=False)
     return Settings.from_env()
